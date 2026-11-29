@@ -15,11 +15,11 @@ insert into private.test_accounts (user_id, note) values ('91000000-0000-4000-80
 create function pg_temp.today() returns date language sql as $$ select private.local_today('Africa/Algiers') $$;
 
 -- One activation of user 94 in its business, from installation p_installation of the phone p_hint
-create function pg_temp.seat(p_installation text, p_hint text, p_transfer boolean) returns jsonb
-language sql as $$
+create function pg_temp.seat(p_installation text, p_hint text, p_transfer boolean, p_tier text default 'normal')
+returns jsonb language sql as $$
     select private.activate_device('94000000-0000-4000-8000-000000000004', null, p_installation::uuid,
                                    'key-' || p_installation, convert_to(p_installation, 'UTF8'), p_hint, 'SM-M346B',
-                                   '16', '1.0', '{}'::jsonb, 'normal', p_transfer, null)
+                                   '16', '1.0', '{}'::jsonb, p_tier, p_transfer, null)
 $$;
 
 do $$
@@ -76,14 +76,15 @@ begin
     assert r ->> 'status' = 'activated', r::text;
     first := (r ->> 'device_id')::uuid;
 
-    -- Another installation sends the same ANDROID_ID and model while the first still checks in: the seat is taken
-    r := pg_temp.seat('c4000000-0000-4000-8000-000000000002', 'phone-s', false);
+    -- An unlocked phone (« reduced »: it could send any ANDROID_ID) sends the same ANDROID_ID and model while the first
+    -- still checks in: the seat is taken (at « normal » the same ANDROID_ID is the same phone: same_phone_test.sql)
+    r := pg_temp.seat('c4000000-0000-4000-8000-000000000002', 'phone-s', false, 'reduced');
     assert r ->> 'status' = 'seat_taken', r::text;
     assert (select status from public.devices where id = first) = 'active';
     raise notice 'ok: copying a working phone''s ANDROID_ID and model no longer takes its seat for free';
 
     -- Moved anyway: a counted transfer, and the first phone revoked
-    r := pg_temp.seat('c4000000-0000-4000-8000-000000000002', 'phone-s', true);
+    r := pg_temp.seat('c4000000-0000-4000-8000-000000000002', 'phone-s', true, 'reduced');
     assert r ->> 'status' = 'activated', r::text;
     assert (select status from public.devices where id = first) = 'revoked';
     assert (select counted from private.device_transfers where from_device = first);

@@ -401,9 +401,13 @@ secret, the refresh token, is encrypted directly with a Keystore AES key, which 
   `license.jws` but not K: offline the license fails step 3, and online it can't sign.
 - **Key lost** (factory reset, Keystore wiped by an OEM bug): activate again. Same account and
   same `iid`: the server replaces the key and no transfer is counted.
-- **`ANDROID_ID` as a hint only:** it survives a reinstall on the same phone (it is per signing key,
-  user and device), so the server can tell "same phone, reinstalled" from "new phone" and not count a
-  transfer. It is never a security check, because root can fake it.
+- **`ANDROID_ID` as a hint only:** it survives a reinstall and « Clear data » on the same phone (it is per
+  signing key, user and device), so the server can tell "same phone, reinstalled" from "new phone" and not
+  count a transfer. With the same model, the old installation gives its seat back: **at once** when both
+  activations are at the « normal » tier, where the attestation vouches for the genuine app on a locked,
+  verified system (migration `20261129120000`); otherwise only after **48 hours** of silence from the old
+  installation, since root can fake it (LIC-01, `20261117140000`). A debug and a release build have
+  different `ANDROID_ID`s on the same phone, so switching between them is a transfer.
 
 ### 4.6 Seats and transfers (D6)
 
