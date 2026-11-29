@@ -98,6 +98,7 @@ import androidx.compose.ui.res.stringResource
 import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 // The compact header shared by steps 1/2/3 in the original monolithic PurchaseFormScreen
 // (back + dynamic title + step badge). Kept identical across the 3 destinations that had it —
@@ -351,7 +352,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                                 placeholder   = { Text(stringResource(R.string.purchases_supplier_name_required)) },
                                 singleLine    = true,
                                 shape         = DsShapes.medium,
-                                modifier      = Modifier.fillMaxWidth(),
+                                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                                 colors        = dsTextFieldColors(
                                     focusedBorderColor   = DsColors.Primary,
                                     unfocusedBorderColor = DsColors.Border
@@ -363,7 +364,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                                 placeholder   = { Text(stringResource(R.string.purchases_phone_optional)) },
                                 singleLine    = true,
                                 shape         = DsShapes.medium,
-                                modifier      = Modifier.fillMaxWidth(),
+                                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                                 colors        = dsTextFieldColors(
                                     focusedBorderColor   = DsColors.Primary,
                                     unfocusedBorderColor = DsColors.Border
@@ -958,7 +959,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                                                     })
                                                 }
                                             },
-                                            modifier        = Modifier.fillMaxWidth(),
+                                            modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
                                             label           = { Text(stringResource(R.string.purchases_cart_units_per_colis), fontSize = DsTextSize.caption) },
                                             singleLine      = true,
                                             shape           = DsShapes.medium,

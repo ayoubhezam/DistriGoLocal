@@ -75,6 +75,7 @@ import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 enum class SortOption(@androidx.annotation.StringRes val label: Int) {
     NAME_ASC   (R.string.products_sort_name_asc),
@@ -312,7 +313,7 @@ fun ProductsScreen(
                         onValueChange = {},
                         readOnly      = true,
                         trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterCategoryExpanded) },
-                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                         shape         = DsShapes.medium,
                         colors        = dsTextFieldColors(
                             unfocusedBorderColor = DsColors.Border,
@@ -351,7 +352,7 @@ fun ProductsScreen(
                         readOnly      = true,
                         enabled       = sousCategorieEnabled,
                         trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterSousCategorieExpanded) },
-                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                         shape         = DsShapes.medium,
                         colors        = dsTextFieldColors(
                             unfocusedBorderColor = DsColors.Border,
@@ -385,7 +386,7 @@ fun ProductsScreen(
                         onValueChange = {},
                         readOnly      = true,
                         trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterMarqueExpanded) },
-                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                         shape         = DsShapes.medium,
                         colors        = dsTextFieldColors(
                             unfocusedBorderColor = DsColors.Border,
@@ -417,7 +418,7 @@ fun ProductsScreen(
                         onValueChange = {},
                         readOnly      = true,
                         trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterSupplierExpanded) },
-                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                         shape         = DsShapes.medium,
                         colors        = dsTextFieldColors(
                             unfocusedBorderColor = DsColors.Border,
@@ -479,7 +480,7 @@ fun ProductsScreen(
                         onValueChange = {},
                         readOnly      = true,
                         trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterStockLevelExpanded) },
-                        modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                        modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                         shape         = DsShapes.medium,
                         colors        = dsTextFieldColors(
                             unfocusedBorderColor = DsColors.Border,
@@ -509,7 +510,7 @@ fun ProductsScreen(
                         onValueChange   = { viewModel.filterPriceMin = westernNumber(it) },
                         placeholder     = { Text(stringResource(R.string.products_filter_min)) },
                         singleLine      = true,
-                        modifier        = Modifier.weight(1f),
+                        modifier        = Modifier.weight(1f).fieldTouchBounds(),
                         shape           = DsShapes.medium,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors          = dsTextFieldColors(
@@ -522,7 +523,7 @@ fun ProductsScreen(
                         onValueChange   = { viewModel.filterPriceMax = westernNumber(it) },
                         placeholder     = { Text(stringResource(R.string.products_filter_max)) },
                         singleLine      = true,
-                        modifier        = Modifier.weight(1f),
+                        modifier        = Modifier.weight(1f).fieldTouchBounds(),
                         shape           = DsShapes.medium,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors          = dsTextFieldColors(

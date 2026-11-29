@@ -47,6 +47,7 @@ import com.distrigo.app.ui.common.EntityImage
 import androidx.compose.foundation.border
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 fun formatPhone(phone: String): String {
     val digits = westernDigits(phone).filter { it.isDigit() }
@@ -333,7 +334,7 @@ fun SupplierFormScreen(
                 value         = note,
                 onValueChange = { note = it },
                 placeholder   = { Text(stringResource(R.string.suppliers_form_note_hint), fontSize = DsTextSize.body) },
-                modifier      = Modifier.fillMaxWidth(),
+                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                 shape         = DsShapes.medium,
                 minLines      = 2,
                 maxLines      = 4,

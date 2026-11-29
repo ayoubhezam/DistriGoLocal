@@ -62,6 +62,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * The count's selection, laid out as the Ventes and Achats carts are: one card per product counted —
@@ -129,7 +130,7 @@ fun InventoryCartScreen(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = DsShapes.medium,
                                     colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().fieldTouchBounds()
                                 )
                                 Spacer(Modifier.height(DsSpacing.sm))
                                 Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm), verticalAlignment = Alignment.CenterVertically) {

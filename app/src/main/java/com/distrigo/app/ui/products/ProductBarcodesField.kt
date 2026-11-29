@@ -40,6 +40,7 @@ import com.distrigo.app.ui.designsystem.dsTextFieldColors
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * The product form's other barcodes, under the primary one, in a single row however many there are (the owner's
@@ -86,7 +87,7 @@ fun OtherBarcodesField(
                 placeholder     = { Text(stringResource(R.string.products_barcodes_add_code), fontSize = DsTextSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine      = true,
                 isError         = error.isNotEmpty(),
-                modifier        = Modifier.weight(1f),
+                modifier        = Modifier.weight(1f).fieldTouchBounds(),
                 shape           = DsShapes.medium,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onAdd() }),

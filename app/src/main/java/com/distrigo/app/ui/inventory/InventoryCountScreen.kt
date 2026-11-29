@@ -77,6 +77,7 @@ import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
 import kotlin.math.abs
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Inventaire: the products still to count, the way the Ventes and Achats product steps list theirs —
@@ -299,7 +300,7 @@ fun InventoryCountDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).fieldTouchBounds()
             )
             val shown = if (invalid) stringResource(R.string.common_invalid_quantity) else error
             if (shown.isNotEmpty()) Text(shown, fontSize = DsTextSize.bodySmall, color = DsColors.Danger)

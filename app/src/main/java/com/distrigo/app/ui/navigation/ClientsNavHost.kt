@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
 import com.distrigo.app.core.text.UiText
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * The Clients section. [openClientId] opens it on that client's page instead of the list — a
@@ -391,7 +392,7 @@ fun ClientsNavHost(
                                 onValueChange = { editPaymentAmount = com.distrigo.app.data.model.Amount.sanitizeInput(it); editError = "" },
                                 label = { Text(stringResource(R.string.common_label_amount_da)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                                 singleLine = true,
                                 isError = editError.isNotEmpty(),
                                 shape = DsShapes.medium,

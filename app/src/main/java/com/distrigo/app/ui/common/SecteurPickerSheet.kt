@@ -127,7 +127,7 @@ fun SecteurPickerSheet(
                     placeholder   = { Text(stringResource(R.string.common_secteur_name)) },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth()
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds()
                 )
                 Spacer(Modifier.height(DsSpacing.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm)) {

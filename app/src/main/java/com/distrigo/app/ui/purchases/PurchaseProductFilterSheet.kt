@@ -31,6 +31,7 @@ import com.distrigo.app.ui.designsystem.DsTextSize
 import com.distrigo.app.ui.designsystem.dsTextFieldColors
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Step 02's filter sheet — Achats, Dépôt Vente and Tournée Vente — laid out like the Produits one so
@@ -251,7 +252,7 @@ internal fun <T, K> FilterDropdown(
             enabled       = enabled,
             singleLine    = true,
             trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = enabled && expanded) },
-            modifier      = Modifier.fillMaxWidth().menuAnchor(),
+            modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
             shape         = DsShapes.medium,
             colors        = dsTextFieldColors(
                 unfocusedBorderColor = DsColors.Border,
@@ -292,7 +293,7 @@ private fun PriceBoundField(
         },
         placeholder     = { Text(placeholder) },
         singleLine      = true,
-        modifier        = modifier,
+        modifier        = modifier.fieldTouchBounds(),
         shape           = DsShapes.medium,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors          = dsTextFieldColors(

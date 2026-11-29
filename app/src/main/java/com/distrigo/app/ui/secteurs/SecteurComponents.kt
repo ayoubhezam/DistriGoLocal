@@ -43,6 +43,7 @@ import com.distrigo.app.ui.designsystem.DsShapes
 import com.distrigo.app.ui.designsystem.DsSpacing
 import com.distrigo.app.ui.designsystem.DsTextSize
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** The tile beside a card's name, and the icons on it. */
 internal val CardTile = 44.dp
@@ -222,6 +223,6 @@ internal fun TextInput(value: String, onValueChange: (String) -> Unit, placehold
             imeAction      = if (lines == 1) ImeAction.Next else ImeAction.Default,
         ),
         colors          = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary, errorBorderColor = DsColors.Danger),
-        modifier        = Modifier.fillMaxWidth(),
+        modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
     )
 }

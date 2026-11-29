@@ -76,6 +76,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 @OptIn(ExperimentalFoundationApi::class)
 /** How many of the latest transactions the supplier's card shows before « Voir tout ». */
@@ -242,7 +243,7 @@ fun SupplierDetailScreen(
                         onValueChange = { editPaymentAmount = com.distrigo.app.data.model.Amount.sanitizeInput(it); editError = "" },
                         label = { Text(stringResource(R.string.common_label_amount_da)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                         singleLine = true,
                         isError = editError.isNotEmpty(),
                         shape = DsShapes.medium,

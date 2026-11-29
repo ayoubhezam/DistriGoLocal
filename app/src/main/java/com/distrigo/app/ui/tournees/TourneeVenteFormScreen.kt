@@ -48,6 +48,7 @@ import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 
 data class TourneeVenteCartItem(
@@ -366,7 +367,7 @@ internal fun Step3Validation(
                         // « 1500,50 » into 150 050 DA paid (audit 2026-11-09, FIN-01).
                         onValueChange   = { raw -> onMontantPayeChange(Amount.sanitizeInput(raw)) },
                         placeholder     = { Text("0.00", fontSize = DsTextSize.body) },
-                        modifier        = Modifier.fillMaxWidth(),
+                        modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
                         shape           = DsShapes.small,
                         singleLine      = true,
                         isError         = paidOrNull == null,
@@ -422,7 +423,7 @@ internal fun Step3Validation(
                     value         = note,
                     onValueChange = onNoteChange,
                     placeholder   = { Text(stringResource(R.string.common_label_note_optional), fontSize = DsTextSize.body) },
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                     shape         = DsShapes.medium,
                     minLines      = 2,
                     maxLines      = 3,

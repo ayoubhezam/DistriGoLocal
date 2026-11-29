@@ -51,6 +51,7 @@ import com.distrigo.app.ui.common.DsCompactSearchField
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 // Self-contained NavHost, invoked as a plain composable call from StockCamionScreen's existing
 // legacy `showNewChargement`/`editingProduct` toggles — mirroring how VentesNavHost/TourneesNavHost
@@ -405,7 +406,7 @@ fun ChargementNavHost(
                                 value         = note,
                                 onValueChange = { session.setFormNote(it) },
                                 placeholder   = { Text(stringResource(R.string.common_label_note_optional), fontSize = DsTextSize.body) },
-                                modifier      = Modifier.fillMaxWidth(),
+                                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                                 shape         = DsShapes.medium,
                                 minLines      = 2,
                                 colors = dsTextFieldColors(

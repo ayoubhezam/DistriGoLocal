@@ -74,6 +74,7 @@ import com.distrigo.app.ui.designsystem.DsBrand
 import com.distrigo.app.ui.designsystem.DsColors
 import com.distrigo.app.ui.designsystem.DsShapes
 import com.distrigo.app.ui.designsystem.DsSpacing
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** An activation code's length, without its dashes. */
 internal const val CODE_LENGTH = 12
@@ -331,7 +332,7 @@ internal fun CodeField(code: String, onChange: (String) -> Unit, enabled: Boolea
             keyboardActions      = KeyboardActions(onDone = { onDone() }),
             visualTransformation = CodeDashes,
             interactionSource    = interaction,
-            modifier             = Modifier.fillMaxWidth(),
+            modifier             = Modifier.fillMaxWidth().fieldTouchBounds(above = 0.dp),
             decorationBox        = { field ->
                 Column(Modifier.fieldFrame(active = focused, error = error != null).padding(vertical = DsSpacing.xs)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

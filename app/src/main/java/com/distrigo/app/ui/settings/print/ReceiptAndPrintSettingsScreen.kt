@@ -50,6 +50,7 @@ import com.distrigo.app.R
 import androidx.compose.material3.LocalTextStyle
 import com.distrigo.app.ui.common.phoneTextStyle
 import com.distrigo.app.core.text.UiText
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * "Reçus et impression" — what the receipt says, and how it comes out.
@@ -225,7 +226,7 @@ fun ReceiptAndPrintSettingsScreen(
                 onValueChange   = { name = it },
                 placeholder     = { Text(stringResource(R.string.settings_shop_name_example), fontSize = DsTextSize.body) },
                 singleLine      = true,
-                modifier        = Modifier.fillMaxWidth(),
+                modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
                 shape           = DsShapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                 colors = dsTextFieldColors(
@@ -245,7 +246,7 @@ fun ReceiptAndPrintSettingsScreen(
                 placeholder     = { Text(stringResource(R.string.settings_phone_example), fontSize = DsTextSize.body) },
                 textStyle       = phoneTextStyle(),
                 singleLine      = true,
-                modifier        = Modifier.fillMaxWidth(),
+                modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
                 shape           = DsShapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                 colors = dsTextFieldColors(

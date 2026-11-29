@@ -98,6 +98,7 @@ import com.distrigo.app.data.model.numberLabel
 import androidx.compose.ui.res.pluralStringResource
 import com.distrigo.app.ui.navigation.DrillSection
 import com.distrigo.app.ui.navigation.LocalDrillDown
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * A new return: only what can come back from this client or to this supplier, the Inventaire's way —
@@ -338,7 +339,7 @@ fun RetourDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).fieldTouchBounds()
             )
             problem?.let { Text(it, fontSize = DsTextSize.bodySmall, color = DsColors.Danger) }
 

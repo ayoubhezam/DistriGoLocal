@@ -87,6 +87,7 @@ import androidx.compose.ui.res.stringResource
 import com.distrigo.app.data.lists.ListWords
 import com.distrigo.app.ui.common.BuiltInNames
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** An entry's name as shown: a built-in charge or perte type still under its seeded name, in the app's language. */
 private fun shownName(kind: ListKind, entry: ListEntry): String = when (kind) {
@@ -443,7 +444,7 @@ private fun NameDialog(
                     label = { Text(stringResource(R.string.lists_name)) }, singleLine = true, isError = error != null,
                     supportingText = error?.let { { Text(it, color = DsColors.Danger) } },
                     shape = DsShapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                 )
                 if (asks && kind == ListKind.CHARGE_SUBTYPES) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

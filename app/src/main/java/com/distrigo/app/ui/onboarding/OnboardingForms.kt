@@ -74,6 +74,7 @@ import com.distrigo.app.ui.designsystem.DsColors
 import com.distrigo.app.ui.designsystem.DsShapes
 import com.distrigo.app.ui.designsystem.DsSpacing
 import androidx.compose.ui.res.stringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** The same rule as the account's own forms (ui/account/SignInScreens.kt). */
 internal const val MIN_PASSWORD = 8
@@ -202,7 +203,7 @@ internal fun BrandTextField(
             keyboardActions      = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
             visualTransformation = visualTransformation,
             interactionSource    = interaction,
-            modifier             = Modifier.fillMaxWidth(),
+            modifier             = Modifier.fillMaxWidth().fieldTouchBounds(above = 0.dp),
             decorationBox        = { field ->
                 Row(Modifier.fieldFrame(active = focused, error = error != null), verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, contentDescription = null, tint = if (focused) DsBrand.Blue else DsBrand.Slate, modifier = Modifier.size(20.dp))

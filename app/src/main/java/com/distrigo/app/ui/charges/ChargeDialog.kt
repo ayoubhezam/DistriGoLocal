@@ -60,6 +60,7 @@ import java.time.LocalDate
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.ui.common.BuiltInNames
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** What the dialog saves: the sub-type, the amount, the supplier (only where the sub-type asks for one), the day and the note. */
 data class ChargeInput(val subtypeId: Int, val montant: Double, val fournisseur: String?, val date: LocalDate, val note: String?)
@@ -131,7 +132,7 @@ fun ChargeDialog(
                     supportingText = if (newError.isNotEmpty()) ({ Text(newError) }) else null,
                     shape = DsShapes.medium,
                     colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds()
                 )
                 Box {
                     Field(stringResource(R.string.charges_type), types.find { it.id == newTypeId }?.name?.let(BuiltInNames::chargeType), stringResource(R.string.charges_choose_type)) { newTypeMenu = true }
@@ -214,7 +215,7 @@ fun ChargeDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().fieldTouchBounds()
             )
             if (needsSupplier) {
                 OutlinedTextField(
@@ -222,7 +223,7 @@ fun ChargeDialog(
                     label = { Text(stringResource(R.string.charges_supplier_station)) }, placeholder = { Text(stringResource(R.string.charges_supplier_example)) },
                     singleLine = true, shape = DsShapes.medium,
                     colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds()
                 )
             }
             InventoryDateField(date = date, enabled = !isSaving, onDateChange = { date = it })
@@ -230,7 +231,7 @@ fun ChargeDialog(
                 value = note, onValueChange = { note = it },
                 label = { Text(stringResource(R.string.common_label_note_optional)) }, singleLine = true, shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().fieldTouchBounds()
             )
             if (error.isNotEmpty()) Text(error, fontSize = DsTextSize.bodySmall, color = DsColors.Danger)
 

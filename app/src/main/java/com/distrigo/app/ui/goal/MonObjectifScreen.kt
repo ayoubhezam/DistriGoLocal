@@ -116,6 +116,7 @@ import kotlin.math.ceil
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 // The navy card's own shades (GoalScreen.tsx): soft text on navy, and the goal's colours as on the Dashboard (D18)
 private val OnNavySoft = Color(0xFFCBD5E1)
@@ -676,7 +677,7 @@ private fun ObjectiveSheet(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = DsColors.PrimaryDark, textDirection = TextDirection.ContentOrLtr),
                     cursorBrush = SolidColor(DsColors.Primary),
-                    modifier = Modifier.weight(1f).semantics { contentDescription = settingsText(R.string.goal_cd_objective_da) },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = settingsText(R.string.goal_cd_objective_da) }.fieldTouchBounds(above = 0.dp),
                 )
                 Text(stringResource(R.string.rapports_currency), fontSize = DsTextSize.body, fontWeight = FontWeight.Bold, color = DsColors.TextTertiary)
             }

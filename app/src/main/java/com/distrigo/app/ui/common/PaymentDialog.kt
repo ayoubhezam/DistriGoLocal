@@ -75,7 +75,7 @@ fun PaymentDialog(
                     onValueChange = { amount = com.distrigo.app.data.model.Amount.sanitizeInput(it); error = "" },
                     label = { Text(stringResource(R.string.common_label_amount_da)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                     singleLine = true,
                     isError = error.isNotEmpty(),
                     shape = DsShapes.medium,
@@ -89,7 +89,7 @@ fun PaymentDialog(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text(stringResource(R.string.common_label_note_optional)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                     singleLine = true,
                     shape = DsShapes.medium,
                     colors = dsTextFieldColors(

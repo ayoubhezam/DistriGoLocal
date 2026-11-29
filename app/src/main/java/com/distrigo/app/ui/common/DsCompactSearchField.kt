@@ -95,7 +95,7 @@ fun DsCompactSearchField(
         // the keyboard away so the results can be seen.
         keyboardActions   = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         interactionSource = interaction,
-        modifier          = modifier.fillMaxWidth().height(DsCompactSearchHeight),
+        modifier          = modifier.fillMaxWidth().height(DsCompactSearchHeight).fieldTouchBounds(above = 0.dp),
         decorationBox     = { innerTextField ->
             DsCompactSearchSurface(modifier = Modifier.fillMaxSize(), focused = isFocused) {
                 DsCompactSearchGlyph(tint = DsColors.TextSecondary)

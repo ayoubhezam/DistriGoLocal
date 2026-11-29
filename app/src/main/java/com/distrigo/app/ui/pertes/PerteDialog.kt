@@ -59,6 +59,7 @@ import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Why a quantity cannot be recorded as lost, or null when it can: nothing, or more than [cap] — the
@@ -156,7 +157,7 @@ fun PerteDialog(
                     supportingText = if (newTypeError.isNotEmpty()) ({ Text(newTypeError) }) else null,
                     shape = DsShapes.medium,
                     colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm)) {
                     OutlinedButton(
@@ -233,7 +234,7 @@ fun PerteDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).fieldTouchBounds()
             )
             OutlinedTextField(
                 value = motif,
@@ -242,7 +243,7 @@ fun PerteDialog(
                 singleLine = true,
                 shape = DsShapes.medium,
                 colors = dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().fieldTouchBounds()
             )
             val shown = problem ?: error
             if (shown.isNotEmpty()) Text(shown, fontSize = DsTextSize.bodySmall, color = DsColors.Danger)

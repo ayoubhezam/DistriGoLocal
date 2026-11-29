@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import com.distrigo.app.ui.settings.settingsText
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /** شريحة تحرير محلية للـ UI فقط — تُحوَّل إلى PolicyTierEntity عند الحفظ */
 private data class TierDraft(
@@ -601,7 +602,7 @@ private fun DsFormField(
             visualTransformation = if (amount) AmountVisualTransformation(format) else VisualTransformation.None,
             singleLine = true,
             isError = error.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
             shape = DsShapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
             colors = dsTextFieldColors(

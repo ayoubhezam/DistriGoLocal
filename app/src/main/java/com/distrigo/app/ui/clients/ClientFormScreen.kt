@@ -62,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import androidx.compose.material3.LocalTextStyle
 import com.distrigo.app.ui.common.phoneTextStyle
+import com.distrigo.app.ui.common.fieldTouchBounds
 /**
  * A new client's form, or an existing one's. Opened from a quartier, [placement] fills the wilaya, commune, secteur and
  * quartier and locks them (owner's prototype v5, 2026-10-24), and a banner says so.
@@ -618,7 +619,7 @@ private fun DsFormField(
             minLines        = minLines,
             maxLines        = maxLines,
             isError         = error.isNotEmpty(),
-            modifier        = Modifier.fillMaxWidth(),
+            modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
             shape           = DsShapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             colors = dsTextFieldColors(

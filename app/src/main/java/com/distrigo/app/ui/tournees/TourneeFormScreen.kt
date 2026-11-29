@@ -43,6 +43,7 @@ import com.distrigo.app.ui.designsystem.DsTextSize
 import com.distrigo.app.ui.designsystem.dsTextFieldColors
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 @Composable
 fun TourneeFormScreen(
     tournee      : Tournee? = null,
@@ -401,7 +402,7 @@ private fun DsFormField(
             minLines        = minLines,
             maxLines        = maxLines,
             isError         = error.isNotEmpty(),
-            modifier        = Modifier.fillMaxWidth(),
+            modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
             shape           = DsShapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             colors = dsTextFieldColors(

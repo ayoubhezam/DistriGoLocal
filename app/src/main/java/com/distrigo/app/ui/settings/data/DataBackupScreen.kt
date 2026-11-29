@@ -76,6 +76,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Paramètres → Sauvegarde et restauration: save all the data to a file, and replace it with a file saved before.
@@ -754,7 +755,7 @@ private fun TypedConfirmationDialog(onDismiss: () -> Unit, onConfirmed: () -> Un
                     onValueChange = { typed = it },
                     singleLine = true,
                     shape = DsShapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().fieldTouchBounds(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     colors = dsTextFieldColors(focusedBorderColor = DsColors.Danger, unfocusedBorderColor = DsColors.Border)
                 )

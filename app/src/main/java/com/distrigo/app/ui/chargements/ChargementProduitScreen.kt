@@ -27,6 +27,7 @@ import com.distrigo.app.ui.designsystem.DsTopBarLeading
 import com.distrigo.app.ui.designsystem.dsTextFieldColors
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Moving one product between the dépôt and the camion, on one screen.
@@ -202,7 +203,7 @@ fun ChargementProduitScreen(
                 value         = note,
                 onValueChange = { note = it },
                 placeholder   = { Text(stringResource(R.string.common_label_note_optional), fontSize = DsTextSize.body) },
-                modifier      = Modifier.fillMaxWidth(),
+                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                 shape         = DsShapes.medium,
                 minLines      = 2,
                 colors = dsTextFieldColors(

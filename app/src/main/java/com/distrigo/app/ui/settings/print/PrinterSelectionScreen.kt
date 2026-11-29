@@ -52,6 +52,7 @@ import com.distrigo.app.ui.designsystem.DsTopAppBar
 import com.distrigo.app.ui.designsystem.DsTopBarLeading
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 /**
  * Choosing a printer.
@@ -699,7 +700,7 @@ private fun NetworkAddressDialog(onConfirm: (String, Int) -> Unit, onDismiss: ()
                     placeholder   = { Text("192.168.1.50") },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                 )
                 Spacer(Modifier.height(DsSpacing.sm))
                 OutlinedTextField(
@@ -708,7 +709,7 @@ private fun NetworkAddressDialog(onConfirm: (String, Int) -> Unit, onDismiss: ()
                     label         = { Text(stringResource(R.string.settings_port)) },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                 )
             }
         },
@@ -733,7 +734,7 @@ private fun RenameDialog(initial: String, onConfirm: (String) -> Unit, onDismiss
                 onValueChange = { name = it },
                 singleLine    = true,
                 shape         = DsShapes.medium,
-                modifier      = Modifier.fillMaxWidth(),
+                modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
             )
         },
         confirmButton = { TextButton(onClick = { onConfirm(name) }) { Text(stringResource(R.string.common_action_save)) } },

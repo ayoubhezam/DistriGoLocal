@@ -313,7 +313,7 @@ fun DraftFilterSheet(
                     trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = partyExpanded) },
                     modifier      = Modifier
                         .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable).fieldTouchBounds(),
                     shape         = DsShapes.medium,
                     colors        = OutlinedTextFieldDefaults.colors(
                         unfocusedBorderColor = DsColors.Border,

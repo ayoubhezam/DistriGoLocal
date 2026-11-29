@@ -69,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -441,7 +442,7 @@ fun ProductFormScreen(
                         placeholder   = { Text(stringResource(R.string.products_form_supplier_name)) },
                         singleLine    = true,
                         shape         = DsShapes.medium,
-                        modifier      = Modifier.fillMaxWidth(),
+                        modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                         colors        = dsTextFieldColors(
                             focusedBorderColor   = DsColors.Primary,
                             unfocusedBorderColor = DsColors.Border
@@ -453,7 +454,7 @@ fun ProductFormScreen(
                         placeholder   = { Text(stringResource(R.string.common_label_phone)) },
                         singleLine    = true,
                         shape         = DsShapes.medium,
-                        modifier      = Modifier.fillMaxWidth(),
+                        modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                         colors        = dsTextFieldColors(
                             focusedBorderColor   = DsColors.Primary,
                             unfocusedBorderColor = DsColors.Border
@@ -503,7 +504,7 @@ fun ProductFormScreen(
                     placeholder   = { Text(stringResource(R.string.products_form_category_example)) },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                     colors        = dsTextFieldColors(
                         focusedBorderColor   = DsColors.Primary,
                         unfocusedBorderColor = DsColors.Border
@@ -547,7 +548,7 @@ fun ProductFormScreen(
                     placeholder   = { Text(stringResource(R.string.products_form_subcategory_example)) },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                     colors        = dsTextFieldColors(
                         focusedBorderColor   = DsColors.Primary,
                         unfocusedBorderColor = DsColors.Border
@@ -592,7 +593,7 @@ fun ProductFormScreen(
                     placeholder   = { Text(stringResource(R.string.products_form_brand_example)) },
                     singleLine    = true,
                     shape         = DsShapes.medium,
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().fieldTouchBounds(),
                     colors        = dsTextFieldColors(
                         focusedBorderColor   = DsColors.Primary,
                         unfocusedBorderColor = DsColors.Border
@@ -839,7 +840,7 @@ fun ProductFormScreen(
                                 onValueChange = {},
                                 readOnly      = true,
                                 trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
-                                modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                                modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                                 shape         = DsShapes.medium,
                                 colors        = dsTextFieldColors(
                                     unfocusedBorderColor = DsColors.Border,
@@ -1086,7 +1087,7 @@ fun ProductFormScreen(
                                 onValueChange = {},
                                 readOnly      = true,
                                 trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                                modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                                modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                                 shape         = DsShapes.medium,
                                 colors        = dsTextFieldColors(
                                     unfocusedBorderColor = DsColors.Border,
@@ -1144,7 +1145,7 @@ fun ProductFormScreen(
                                 readOnly      = true,
                                 enabled       = sousCategorieEnabled,
                                 trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sousCategorieExpanded) },
-                                modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                                modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                                 shape         = DsShapes.medium,
                                 colors        = dsTextFieldColors(
                                     unfocusedBorderColor = DsColors.Border,
@@ -1198,7 +1199,7 @@ fun ProductFormScreen(
                                 onValueChange = {},
                                 readOnly      = true,
                                 trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = marqueExpanded) },
-                                modifier      = Modifier.fillMaxWidth().menuAnchor(),
+                                modifier      = Modifier.fillMaxWidth().menuAnchor().fieldTouchBounds(),
                                 shape         = DsShapes.medium,
                                 colors        = dsTextFieldColors(
                                     unfocusedBorderColor = DsColors.Border,
@@ -1328,7 +1329,7 @@ fun FormField(
             placeholder     = { Text(placeholder, fontSize = DsTextSize.body) },
             singleLine      = true,
             isError         = error.isNotEmpty(),
-            modifier        = Modifier.fillMaxWidth(),
+            modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
             shape           = DsShapes.medium,
             leadingIcon     = leadingIcon?.let { icon ->
                 { Icon(icon, contentDescription = null, tint = DsColors.TextSecondary, modifier = Modifier.size(18.dp)) }

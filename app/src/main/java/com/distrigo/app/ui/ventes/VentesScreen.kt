@@ -74,6 +74,7 @@ import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
 import com.distrigo.app.R
 import androidx.compose.ui.res.pluralStringResource
+import com.distrigo.app.ui.common.fieldTouchBounds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -364,7 +365,7 @@ fun VentesScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { showDateFromPicker = true },
+                            .clickable { showDateFromPicker = true }.fieldTouchBounds(),
                         shape    = DsShapes.medium,
                         enabled  = false,
                         colors   = dsTextFieldColors(
@@ -388,7 +389,7 @@ fun VentesScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { showDateToPicker = true },
+                            .clickable { showDateToPicker = true }.fieldTouchBounds(),
                         shape    = DsShapes.medium,
                         enabled  = false,
                         colors   = dsTextFieldColors(

@@ -389,7 +389,7 @@ fun QuantityStepper(
                 modifier        = Modifier
                     .widthIn(min = 72.dp)
                     .padding(horizontal = DsSpacing.sm)
-                    .onFocusChanged { if (!it.isFocused) commit() },
+                    .onFocusChanged { if (!it.isFocused) commit() }.fieldTouchBounds(),
                 singleLine      = true,
                 shape           = DsShapes.medium,
                 textStyle       = LocalTextStyle.current.copy(
@@ -475,7 +475,7 @@ fun CompactQuantityStepper(
             keyboardActions = KeyboardActions(onDone = { commit(); focusManager.clearFocus() }),
             modifier        = Modifier
                 .width(56.dp)
-                .onFocusChanged { if (!it.isFocused) commit() }
+                .onFocusChanged { if (!it.isFocused) commit() }.fieldTouchBounds(above = 0.dp)
         )
         IconButton(
             onClick  = { onValueChange(inRange(value + 1.0)) },
@@ -547,7 +547,7 @@ fun PriceFieldWithHistory(
                     val parsed = if (filtered.isEmpty()) 0.0 else com.distrigo.app.data.model.Amount.parse(filtered)
                     if (parsed != null && parsed >= 0) onPriceChange(parsed)
                 },
-                modifier        = Modifier.weight(1f),
+                modifier        = Modifier.weight(1f).fieldTouchBounds(),
                 singleLine      = true,
                 shape           = DsShapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -685,7 +685,7 @@ fun ExpiryToggleField(
                     readOnly      = true,
                     label         = { Text(stringResource(R.string.common_label_expiry_date), fontSize = DsTextSize.caption) },
                     trailingIcon  = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    modifier      = Modifier.fillMaxWidth().clickable { showExpiryPicker = true },
+                    modifier      = Modifier.fillMaxWidth().clickable { showExpiryPicker = true }.fieldTouchBounds(),
                     shape         = DsShapes.medium,
                     enabled       = false,
                     colors        = dsTextFieldColors(
