@@ -16,6 +16,7 @@ import com.distrigo.app.ui.components.ReceiptLineItem
  * - a name with accents, so a wrong code page is visible at a glance;
  * - a quantity with decimals beside whole ones;
  * - a part payment, so the Payé / Reste rows and the signature line appear;
+ * - a 5 % remise, so the Total / Remise (5 %) / NET À PAYER rows appear (docs/remise_plan.md);
  * - a five-figure total, which is where a too-narrow amount column would start cutting digits.
  *
  * [businessName] and [businessPhone] are replaced with the real ones before rendering, so the preview
@@ -46,8 +47,11 @@ internal val SAMPLE_RECEIPT = ReceiptData(
             unitPrice = 80.0, totalPrice = 2400.0,
         ),
     ),
-    total         = 17630.0,
+    // 17 630 of lines, 5 % off: 881,50 taken, 16 748,50 to pay
+    total         = 16748.5,
     paid          = 10000.0,
+    remise        = 881.5,
+    remisePct     = 5.0,
     note          = "Livraison prévue jeudi matin.",
     businessName  = "DISTRONIQ",
     businessPhone = "0555 12 34 56",

@@ -934,14 +934,45 @@ fun VenteDetailScreen(
                         HorizontalDivider(color = DsColors.Border, thickness = 2.dp)
                         Spacer(Modifier.height(DsSpacing.md))
 
-                        // Total Row
+                        // With a remise (docs/remise_plan.md): the lines' total and what it took off, above what is to
+                        // be paid — the receipt's own order
+                        if (displayVente.remise > 0) {
+                            Row(
+                                modifier              = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment     = Alignment.CenterVertically
+                            ) {
+                                Text(stringResource(R.string.common_label_total), fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary)
+                                Text(money.da(displayVente.gross), fontSize = DsTextSize.bodySmall, fontWeight = FontWeight.SemiBold, color = DsColors.TextPrimary)
+                            }
+                            Spacer(Modifier.height(DsSpacing.xs))
+                            Row(
+                                modifier              = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment     = Alignment.CenterVertically
+                            ) {
+                                val percent = displayVente.remise_pct
+                                Text(
+                                    if (percent != null) stringResource(R.string.common_remise_line_percent, com.distrigo.app.core.format.percentText(com.distrigo.app.data.model.Remise.percentFigure(percent)))
+                                    else stringResource(R.string.common_remise_line),
+                                    fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary
+                                )
+                                Text(
+                                    stringResource(R.string.common_remise_minus_amount, money.da(displayVente.remise)),
+                                    fontSize = DsTextSize.bodySmall, fontWeight = FontWeight.SemiBold, color = DsColors.Success
+                                )
+                            }
+                            Spacer(Modifier.height(DsSpacing.sm))
+                        }
+
+                        // Total Row: what is to be paid — « NET À PAYER » once a remise was taken off
                         Row(
                             modifier              = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment     = Alignment.CenterVertically
                         ) {
                             Text(
-                                stringResource(R.string.ventes_detail_total),
+                                stringResource(if (displayVente.remise > 0) R.string.ventes_detail_net_to_pay else R.string.ventes_detail_total),
                                 // In Arabic, « المجموع » is the size of « المبلغ المدفوع » and « الباقي » under it (the owner, 2026-10-29)
                                 fontSize      = if (arabic) DsTextSize.bodySmall else DsTextSize.caption,
                                 fontWeight    = FontWeight.Bold,

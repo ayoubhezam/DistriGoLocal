@@ -169,16 +169,33 @@ object ReceiptPdfGenerator {
         canvas.drawLine(left, y, right, y, Paint().apply { color = inkLight; strokeWidth = 1.5f; alpha = 90 })
         y += 26f
 
-        // ── TOTAL — محاذاة يمين، متقاربة ──
+        /** A line of the totals, right-aligned like the header's, at the totals' own height [y]. */
+        fun drawTotalsLine(labelText: String, valueText: String) {
+            canvas.drawText(valueText, right, y, valueR)
+            val valueWidth = valueR.measureText(valueText)
+            canvas.drawText("$labelText :", right - valueWidth - 8f, y, labelR)
+            y += 17f
+        }
+
+        // ── With a remise (docs/remise_plan.md): the lines' total and what it takes off, above what is to be paid ──
+        if (receipt.hasRemise) {
+            drawTotalsLine("Total", receipt.money.da(receipt.gross))
+            drawTotalsLine(receipt.remiseLabel, receipt.remiseText)
+            y += 9f
+        }
+
+        // ── TOTAL (or NET À PAYER) — محاذاة يمين، متقاربة ──
         canvas.drawText(receipt.money.da(receipt.total), right, y, totalValR)
         val totalValWidth = totalValR.measureText(receipt.money.da(receipt.total))
-        canvas.drawText("TOTAL", right - totalValWidth - 12f, y, totalLR)
+        canvas.drawText(receipt.totalLabel, right - totalValWidth - 12f, y, totalLR)
         y += 22f
 
+        // Under the total. They were drawn with the header's own height (drawInfoLineRight), so they printed in the
+        // header under « Secteur », « Reste » running into the table's title bar (seen 2026-12-04, ReceiptRemiseImages)
         if (receipt.paid > 0 || !Amount.settled(receipt.balance - receipt.total)) {
-            drawInfoLineRight("Payé", receipt.money.da(receipt.paid))
-            if (Amount.owing(receipt.balance)) drawInfoLineRight("Reste", receipt.money.da(receipt.balance))
-            else drawInfoLineRight("Statut", "Réglé")
+            drawTotalsLine("Payé", receipt.money.da(receipt.paid))
+            if (Amount.owing(receipt.balance)) drawTotalsLine("Reste", receipt.money.da(receipt.balance))
+            else drawTotalsLine("Statut", "Réglé")
         }
 
         y += 8f

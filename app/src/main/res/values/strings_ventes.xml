@@ -75,6 +75,7 @@
     <string name="ventes_empty">Aucune vente</string>
     <string name="ventes_marked_delivered">%1$s marquée comme livrée</string>
     <string name="ventes_detail_total">TOTAL</string>
+    <string name="ventes_detail_net_to_pay">NET À PAYER</string>
     <string name="ventes_amount_paid">Montant payé</string>
     <string name="ventes_mark_delivered">Marquer comme livré</string>
     <string name="ventes_delivered_saved">Vente livrée et enregistrée</string>

@@ -202,6 +202,41 @@ class ThermalLayoutTest {
         assertTrue(narrow.toString(), narrow.any { it.left.endsWith("× 95,00") && it.right == "1.140,00" })
     }
 
+    /** A remise (docs/remise_plan.md): the lines' total and what it took off, then « NET À PAYER », the net. */
+    @Test
+    fun `a remise prints the lines total, the remise and what is to be paid`() {
+        // 2 600 of lines, 10 % off: 2 340 to pay, 1 000 paid
+        val data = receipt(
+            items = listOf(line("Lait", 10.0, "carton", 110.0, 1100.0), line("Huile", 2.0, "carton", 750.0, 1500.0)),
+            total = 2340.0, paid = 1000.0,
+        ).copy(remise = 260.0, remisePct = 10.0)
+        for (paper in listOf(PaperProfile.MM58, PaperProfile.MM80)) {
+            val rows = ThermalLayout.layout(data, paper)
+            assertEquals("2${nb}600,00${nb}DA", columns(rows, "Total"))
+            assertEquals("− 260,00${nb}DA", columns(rows, "Remise (10 %)"))
+            // The narrow roll gives « NET À PAYER » its own line, the figure under it; the wide one keeps them together
+            val net = if (paper == PaperProfile.MM58) {
+                assertTrue(lines(rows).toString(), "NET À PAYER" in lines(rows))
+                columns(rows, "")
+            } else columns(rows, "NET À PAYER")
+            assertEquals("2${nb}340,00${nb}DA", net)
+            assertEquals("1${nb}340,00${nb}DA", columns(rows, "Reste"))
+            assertTrue(rows.none { it is ReceiptRow.Columns && it.left == "TOTAL" })
+        }
+        // Typed in DA: no percentage in the label
+        val inDa = data.copy(remisePct = null)
+        assertEquals("− 260,00${nb}DA", columns(ThermalLayout.layout(inDa, PaperProfile.MM58), "Remise"))
+        // In words, what is to be paid
+        assertTrue(data.amountInWords, data.amountInWords.startsWith("DEUX MILLE TROIS CENT QUARANTE"))
+    }
+
+    @Test
+    fun `no remise prints the single TOTAL as before`() {
+        val rows = ThermalLayout.layout(receipt(), PaperProfile.MM58)
+        assertEquals("1${nb}140,00${nb}DA", columns(rows, "TOTAL"))
+        assertTrue(rows.none { it is ReceiptRow.Columns && (it.left == "Total" || it.left.startsWith("Remise") || it.left == "NET À PAYER") })
+    }
+
     /** A grouped amount must not be cut at its spaces: the renderer's StaticLayout keeps a no-break space whole. */
     @Test
     fun `grouped amounts are held together`() {

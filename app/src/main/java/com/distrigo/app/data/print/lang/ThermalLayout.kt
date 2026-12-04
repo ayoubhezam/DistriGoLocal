@@ -95,7 +95,19 @@ object ThermalLayout {
         add(ReceiptRow.Rule(RuleThickness.Thick))
 
         // ── Money ──
-        add(ReceiptRow.Columns("TOTAL", money.da(receipt.total), RowWeight.Bold, RowScale.Large))
+        // With a remise (docs/remise_plan.md): the lines' total and what it takes off, then what is to be paid
+        if (receipt.hasRemise) {
+            add(ReceiptRow.Columns("Total", money.da(receipt.gross)))
+            add(ReceiptRow.Columns(receipt.remiseLabel, receipt.remiseText))
+        }
+        if (receipt.hasRemise && paper.printableMm < MIN_MM_FOR_TABLE) {
+            // « NET À PAYER » is twice as long as « TOTAL »: beside a large figure on the narrow roll it broke in two
+            // (2 340,00 DA already, ReceiptAmountsFitTest), so it takes a line of its own, the figure under it
+            add(ReceiptRow.Line(receipt.totalLabel, RowAlign.Left, RowWeight.Bold))
+            add(ReceiptRow.Columns("", money.da(receipt.total), RowWeight.Bold, RowScale.Large))
+        } else {
+            add(ReceiptRow.Columns(receipt.totalLabel, money.da(receipt.total), RowWeight.Bold, RowScale.Large))
+        }
         if (receipt.paid > 0 || !Amount.settled(receipt.balance - receipt.total)) {
             add(ReceiptRow.Columns("Payé", money.da(receipt.paid)))
             if (Amount.owing(receipt.balance)) add(ReceiptRow.Columns("Reste", money.da(receipt.balance), RowWeight.Bold))

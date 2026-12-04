@@ -96,6 +96,7 @@
     <string name="ventes_empty">لا توجد مبيعات</string>
     <string name="ventes_marked_delivered">\u2068%1$s\u2069 مُعلَّمة كمُسلَّمة</string>
     <string name="ventes_detail_total">المجموع</string>
+    <string name="ventes_detail_net_to_pay">الصافي للدفع</string>
     <string name="ventes_amount_paid">المبلغ المدفوع</string>
     <string name="ventes_mark_delivered">تعليم كمُسلَّم</string>
     <string name="ventes_delivered_saved">عملية البيع مُسلَّمة ومسجَّلة</string>

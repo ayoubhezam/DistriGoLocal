@@ -58,4 +58,24 @@ class ReceiptAmountsFitTest {
             }
         }
     }
+
+    /** « NET À PAYER » is longer than « TOTAL »: with the largest net, its row must still be one line (docs/remise_plan.md). */
+    @Test
+    fun theNetToPayStaysOnOneLine() {
+        for (paper in listOf(PaperProfile.MM58, PaperProfile.MM80)) {
+            val renderer = CanvasReceiptRenderer(paper)
+            for (format in MoneyFormat.entries) {
+                val small = receipt(1.0, 1.0, 1.0, format)
+                val large = receipt(9999.99, 99999.99, 9_999_999.99, format).copy(remise = 10_000.0, remisePct = 12.5)
+                // On the narrow roll the label has a line of its own and the figure a row of its own
+                val label = if (paper == PaperProfile.MM58) "" else "NET À PAYER"
+                val net = ThermalLayout.layout(large, paper).first { it is ReceiptRow.Columns && it.left == label }
+                assertEquals(
+                    "$paper $format NET À PAYER wrapped",
+                    renderer.render(totalRow(small, paper))!!.height,
+                    renderer.render(net)!!.height,
+                )
+            }
+        }
+    }
 }

@@ -8,6 +8,9 @@ import com.distrigo.app.data.model.BusinessSettings
 import com.distrigo.app.data.model.Client
 import com.distrigo.app.data.model.PurchaseOrder
 import com.distrigo.app.data.model.Vente
+import com.distrigo.app.data.model.Amount
+import com.distrigo.app.data.model.Remise
+import com.distrigo.app.core.format.percentText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -59,9 +62,32 @@ data class ReceiptData(
      * ReceiptRasterizer reuses one only for an equal receipt.
      */
     val moneyFormat   : MoneyFormat = MoneyFormat.DEFAULT,
+    /**
+     * The remise on the whole document, in DA (docs/remise_plan.md): [total] is what is left to pay once it is taken
+     * off, and the lines add up to [gross]. 0 when none.
+     */
+    val remise        : Double = 0.0,
+    /** The percentage typed, when the remise was typed as one. */
+    val remisePct     : Double? = null,
 ) {
     val balance: Double get() = total - paid
+    /** In words, what is to be paid: the net, after the remise. */
     val amountInWords: String get() = numberToFrenchWords(total)
+
+    /** What the lines add up to, before the remise. */
+    val gross: Double get() = Amount.documentTotal(listOf(total, remise))
+
+    /** A remise was taken off: the receipt prints the lines' Total, the remise, then « NET À PAYER ». */
+    val hasRemise: Boolean get() = remise > 0
+
+    /**
+     * The words every receipt — printed, in the PDF, shared as text — uses for its totals, in French as every receipt is
+     * (i18n D3), so the three agree: the big line's label, the remise's (« Remise (10 %) » when typed as a percentage)
+     * and what it takes off.
+     */
+    val totalLabel: String get() = if (hasRemise) "NET À PAYER" else "TOTAL"
+    val remiseLabel: String get() = remisePct?.let { "Remise (${percentText(Remise.percentFigure(it), Locale.FRENCH)})" } ?: "Remise"
+    val remiseText: String get() = "− " + money.da(remise)
 
     /** What every amount on this receipt — printed, in the PDF, shared as text — is written with. */
     val money: MoneyFormatter get() = MoneyFormatter.of(moneyFormat)
@@ -172,6 +198,8 @@ fun Vente.toReceiptData(
     clientType    = customerTypeLabel(client?.customer_type),
     clientSecteur = client?.secteur_name,
     moneyFormat   = business.moneyFormat,
+    remise        = remise,
+    remisePct     = remise_pct,
 )
 
 fun PurchaseOrder.toReceiptData(business: BusinessSettings): ReceiptData = ReceiptData(

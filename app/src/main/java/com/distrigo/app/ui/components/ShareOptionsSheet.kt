@@ -154,7 +154,11 @@ private fun receiptAsPlainText(receipt: ReceiptData): String {
         sb.appendLine("  ${formatQty(item.quantity)} ${item.unitLabel} × ${money.da(item.unitPrice)} = ${money.da(item.totalPrice)}")
     }
     sb.appendLine("—".repeat(20))
-    sb.appendLine("TOTAL: ${money.da(receipt.total)}")
+    if (receipt.hasRemise) {
+        sb.appendLine("Total: ${money.da(receipt.gross)}")
+        sb.appendLine("${receipt.remiseLabel}: ${receipt.remiseText}")
+    }
+    sb.appendLine("${receipt.totalLabel}: ${money.da(receipt.total)}")
     sb.appendLine("Payé: ${money.da(receipt.paid)}")
     if (Amount.owing(receipt.balance)) sb.appendLine("Reste: ${money.da(receipt.balance)}")
     else sb.appendLine("Statut: Réglé")
