@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.data.local.database.AppDatabase
+import com.distrigo.app.data.model.TourneeVenteDraftSnapshot
+import com.distrigo.app.data.model.VenteDraftLine
 import com.distrigo.app.data.model.VenteDraftSnapshot
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -54,5 +56,47 @@ class DraftUpsertTest {
     fun aNewDraftIsStillCreated() = runBlocking {
         assertNotNull(drafts.upsert(null, snapshot("new")))
         assertEquals(1, db.venteDraftDao().count())
+    }
+
+    // ── The remise, as typed (docs/remise_plan.md, R2) ──
+
+    @Test
+    fun aVenteDraftKeepsItsRemiseAndShowsTheNet() = runBlocking {
+        val lines = listOf(VenteDraftLine(1, "Lait", "carton", 10.0, 100.0))
+        val id = drafts.upsert(null, snapshot("").copy(lines = lines, remiseInput = "10", remiseIsPct = true))!!
+        val draft = drafts.getDraft(id)!!
+        assertEquals("10", draft.remiseInput)
+        assertEquals(true, draft.remiseIsPct)
+        // The card: 1 000 less 10 %
+        assertEquals(900.0, draft.total, 0.0)
+
+        drafts.upsert(id, snapshot("").copy(lines = lines, remiseInput = "150", remiseIsPct = false))
+        drafts.getDraft(id)!!.let {
+            assertEquals("150", it.remiseInput)
+            assertEquals(false, it.remiseIsPct)
+            assertEquals(850.0, it.total, 0.0)
+        }
+    }
+
+    @Test
+    fun aRemiseAloneIsWorthKeeping() {
+        assertEquals(false, snapshot("").copy(remiseInput = "5").isEmpty)
+        assertEquals(true, snapshot("").isEmpty)
+    }
+
+    @Test
+    fun aTourneeVenteDraftKeepsItsRemise() = runBlocking {
+        val tournees = TourneeVenteDraftRepository(db)
+        val id = tournees.upsert(
+            null,
+            TourneeVenteDraftSnapshot(
+                tourneeId = 1, clientId = 1, clientName = "AHMED", lines = emptyList(), note = "", montantPaye = "",
+                userName = "", lastStep = "validation", remiseInput = "7.5", remiseIsPct = true,
+            )
+        )!!
+        tournees.getDraft(id)!!.let {
+            assertEquals("7.5", it.remiseInput)
+            assertEquals(true, it.remiseIsPct)
+        }
     }
 }

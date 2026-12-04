@@ -67,7 +67,9 @@ class TourneeVenteDraftRepository(private val db: AppDatabase) {
                     total        = snapshot.total,
                     last_step    = snapshot.lastStep,
                     created_at   = now,
-                    updated_at   = now
+                    updated_at   = now,
+                    remise_input  = snapshot.remiseInput,
+                    remise_is_pct = snapshot.remiseIsPct
                 )
             ).toInt()
         }
@@ -84,7 +86,9 @@ class TourneeVenteDraftRepository(private val db: AppDatabase) {
                 item_count   = snapshot.lines.size,
                 total        = snapshot.total,
                 last_step    = snapshot.lastStep,
-                updated_at   = now
+                updated_at   = now,
+                remise_input  = snapshot.remiseInput,
+                remise_is_pct = snapshot.remiseIsPct
             )
         )
         existing.id
@@ -114,6 +118,8 @@ class TourneeVenteDraftRepository(private val db: AppDatabase) {
         total       = total,
         lastStep    = last_step,
         createdAt   = created_at,
-        updatedAt   = updated_at
+        updatedAt   = updated_at,
+        remiseInput = remise_input,
+        remiseIsPct = remise_is_pct
     )
 }

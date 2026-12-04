@@ -47,7 +47,11 @@ data class VenteDraft(
      */
     val blockState     : DraftBlock = DraftBlock.NONE,
     /** The edited vente's number as shown — "#26" or "V-6DED-000027"; null for a new vente. */
-    val sourceNumber   : String? = null
+    val sourceNumber   : String? = null,
+    /** The remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput    : String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct    : Boolean = false
 ) {
     val isEdit: Boolean get() = sourceVenteId != null
 }
@@ -67,7 +71,11 @@ data class VenteDraftSnapshot(
     val userName       : String,
     val lastStep       : String,
     val sourceVenteId  : Int?    = null,
-    val baseFingerprint: String? = null
+    val baseFingerprint: String? = null,
+    /** The remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput    : String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct    : Boolean = false
 ) {
     /**
      * Whether there is nothing here worth keeping.
@@ -78,7 +86,7 @@ data class VenteDraftSnapshot(
      * and pressing Back left a Brouillon behind with no product, no quantity and no note in it.
      *
      * What does count is what a person actually entered about the vente: its lines, its note, the
-     * amount paid, or who made the sale. `userName` counts for a reason the others do not need:
+     * amount paid, the remise, or who made the sale. `userName` counts for a reason the others do not need:
      * it is written onto the stock movements rather than onto the `ventes` row, so if it is not
      * kept here it cannot be recovered from anywhere.
      *
@@ -86,7 +94,8 @@ data class VenteDraftSnapshot(
      * since it is non-empty from its very first emission.
      */
     val isEmpty: Boolean
-        get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank() && userName.isBlank()
+        get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank() && remiseInput.isBlank() && userName.isBlank()
 
-    val total: Double get() = lines.sumOf { it.quantity * it.unit_price }
+    /** The card's total: what is left to pay once the remise as typed is taken off (the lines' total if it cannot be). */
+    val total: Double get() = Remise.entry(Amount.documentTotal(lines.map { Amount.lineTotal(it.quantity, it.unit_price) }), remiseInput, remiseIsPct, null).net
 }

@@ -45,7 +45,11 @@ data class TourneeVenteDraft(
     val total      : Double,
     val lastStep   : String,
     val createdAt  : String,
-    val updatedAt  : String
+    val updatedAt  : String,
+    /** The remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput: String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct: Boolean = false
 )
 
 /**
@@ -62,7 +66,11 @@ data class TourneeVenteDraftSnapshot(
     val note       : String,
     val montantPaye: String,
     val userName   : String,
-    val lastStep   : String
+    val lastStep   : String,
+    /** The remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput: String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct: Boolean = false
 ) {
     /**
      * Whether there is nothing here worth keeping.
@@ -77,7 +85,8 @@ data class TourneeVenteDraftSnapshot(
      * a note.
      */
     val isEmpty: Boolean
-        get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank() && userName.isBlank()
+        get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank() && remiseInput.isBlank() && userName.isBlank()
 
-    val total: Double get() = lines.sumOf { it.quantity * it.unit_price }
+    /** The card's total: what is left to pay once the remise as typed is taken off (the lines' total if it cannot be). */
+    val total: Double get() = Remise.entry(Amount.documentTotal(lines.map { Amount.lineTotal(it.quantity, it.unit_price) }), remiseInput, remiseIsPct, null).net
 }

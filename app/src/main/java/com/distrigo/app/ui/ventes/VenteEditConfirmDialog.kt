@@ -76,7 +76,8 @@ internal fun VenteEditConfirmDialog(
 }
 
 /**
- * What saving [lines], [newTotal] and [newPaid] over [original] changes — empty when nothing does.
+ * What saving [lines], [newTotal], [newPaid] and [newRemise] over [original] changes — empty when nothing does. [newTotal]
+ * is what is left to pay, after the remise (docs/remise_plan.md), as `ventes.total` is.
  *
  * Stock is compared per product (a product on two lines counts once): more sold leaves the stock,
  * less sold comes back. The solde moves by the change in what is left to pay, the way
@@ -87,6 +88,8 @@ internal fun venteEditEffects(
     lines    : List<EditedLine>,
     newTotal : Double,
     newPaid  : Double,
+    /** The remise in DA the edit saves (0 for none). */
+    newRemise: Double,
     money    : MoneyFormatter
 ): List<UiText> {
     val stockName = UiText.Res(if (original.source == "camion") R.string.common_stock_truck_name else R.string.common_stock_depot_name)
@@ -122,6 +125,9 @@ internal fun venteEditEffects(
             add((stock.size - (MAX_STOCK_LINES - 1)).let { UiText.Plural(R.plurals.ventes_effect_others, it) })
         } else {
             addAll(stock)
+        }
+        if (changed(original.remise, newRemise)) {
+            add(UiText.Res(R.string.ventes_effect_remise, money.da(original.remise), money.da(newRemise)))
         }
         if (changed(original.total, newTotal)) {
             add(UiText.Res(R.string.ventes_effect_total, money.da(original.total), money.da(newTotal)))

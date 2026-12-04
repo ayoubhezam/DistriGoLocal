@@ -198,7 +198,12 @@ internal fun Step3Validation(
     title               : String,
     selectedClient      : Client?,
     cartItems           : List<TourneeVenteCartItem>,
-    total               : Double,
+    /** The lines' total and the remise as typed: its net is what the payment, the reste and « Confirmer » count on. */
+    remise              : com.distrigo.app.data.model.Remise.Entry,
+    /** The business's maximum remise, to word the field's error. */
+    remiseMaxPct        : Double?,
+    onRemiseInputChange : (String) -> Unit,
+    onRemiseIsPctChange : (Boolean) -> Unit,
     montantPaye         : String,
     onMontantPayeChange : (String) -> Unit,
     note                : String,
@@ -219,6 +224,8 @@ internal fun Step3Validation(
     onConfirm           : () -> Unit
 ) {
     val money = LocalMoneyFormatter.current
+    // What is left to pay: the lines' total less the remise
+    val total = remise.net
     Column(modifier = Modifier.fillMaxSize().background(DsColors.SurfaceMuted)) {
         // One bar, the flow's, as on its other steps (2026-10-19)
         DsTopAppBar(
@@ -320,19 +327,13 @@ internal fun Step3Validation(
                         }
                     }
 
-                    // Total
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(DsShapes.medium)
-                            .background(DsColors.PrimaryLight)
-                            .padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment     = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.common_label_total), fontSize = DsTextSize.bodyLarge, fontWeight = FontWeight.Bold, color = DsColors.PrimaryDark)
-                        Text(money.da(total), fontSize = DsTextSize.headline, fontWeight = FontWeight.ExtraBold, color = DsColors.PrimaryDark)
-                    }
+                    // Total, the remise and « Net à payer » (docs/remise_plan.md, D3)
+                    com.distrigo.app.ui.common.DocumentTotals(
+                        remise                  = remise,
+                        maximumPercent          = remiseMaxPct,
+                        onRemiseInputChange     = onRemiseInputChange,
+                        onRemiseIsPercentChange = onRemiseIsPctChange
+                    )
                 }
             }
 
@@ -448,7 +449,7 @@ internal fun Step3Validation(
 
         Button(
             onClick  = onConfirm,
-            enabled  = !isSaving && blockedReason == null && selectedClient != null && cartItems.isNotEmpty(),
+            enabled  = !isSaving && blockedReason == null && selectedClient != null && cartItems.isNotEmpty() && remise.valid,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md)

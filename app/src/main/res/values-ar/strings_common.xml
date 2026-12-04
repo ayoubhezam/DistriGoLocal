@@ -20,6 +20,13 @@
     <string name="common_action_browse_products">تصفح المنتجات</string>
     <string name="common_label_note_optional">ملاحظة (اختياري)</string>
     <string name="common_label_total">المجموع</string>
+    <!-- A remise on the whole bon (docs/remise_plan.md, D2–D3; glossary 176–178). -->
+    <string name="common_remise">تخفيض</string>
+    <string name="common_remise_line">− تخفيض</string>
+    <string name="common_remise_line_percent">− تخفيض (⁨%1$s⁩)</string>
+    <string name="common_remise_minus_amount">⁨− %1$s⁩</string>
+    <string name="common_net_to_pay">الصافي للدفع</string>
+    <string name="common_remise_invalid">تخفيض غير صالح</string>
     <string name="common_label_period">الفترة</string>
     <string name="common_label_filters">التصفية</string>
     <string name="common_label_filters_advanced">تصفية متقدمة</string>

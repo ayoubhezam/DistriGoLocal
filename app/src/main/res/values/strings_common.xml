@@ -21,6 +21,13 @@
     <string name="common_action_browse_products">Parcourir les produits</string>
     <string name="common_label_note_optional">Note (optionnel)</string>
     <string name="common_label_total">Total</string>
+    <!-- A remise on the whole bon (docs/remise_plan.md, D3): the totals under the lines. %1$s: « 10 % », an amount. -->
+    <string name="common_remise">Remise</string>
+    <string name="common_remise_line">− Remise</string>
+    <string name="common_remise_line_percent">− Remise (%1$s)</string>
+    <string name="common_remise_minus_amount">− %1$s</string>
+    <string name="common_net_to_pay">Net à payer</string>
+    <string name="common_remise_invalid">Remise invalide</string>
     <string name="common_label_period">Période</string>
     <string name="common_label_filters">Filtres</string>
     <string name="common_label_filters_advanced">Filtres avancés</string>

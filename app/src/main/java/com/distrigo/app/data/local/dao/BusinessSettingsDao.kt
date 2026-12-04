@@ -59,4 +59,7 @@ interface BusinessSettingsDao {
     /** The largest remise allowed, in % of a bon's lines; null for none, or when the row does not exist yet. */
     @Query("SELECT remise_max_pct FROM business_settings WHERE id = 1")
     suspend fun remiseMaxPct(): Double?
+
+    @Query("SELECT remise_max_pct FROM business_settings WHERE id = 1")
+    fun observeRemiseMaxPct(): Flow<Double?>
 }

@@ -57,6 +57,7 @@
     <string name="ventes_effect_total">المجموع: من \u2068%1$s\u2069 إلى \u2068%2$s\u2069.</string>
     <string name="ventes_effect_payment_lowered">الدفع: من \u2068%1$s\u2069 إلى \u2068%2$s\u2069 — ستُمحى \u2068%3$s\u2069 المحصَّلة.</string>
     <string name="ventes_effect_payment">الدفع: من \u2068%1$s\u2069 إلى \u2068%2$s\u2069 محصَّلة.</string>
+    <string name="ventes_effect_remise">التخفيض: من ⁨%1$s⁩ إلى ⁨%2$s⁩.</string>
     <string name="ventes_effect_balance_up">الرصيد: سيرتفع دَين الزبون « \u2068%1$s\u2069 » بـ\u2068%2$s\u2069.</string>
     <string name="ventes_effect_balance_down">الرصيد: سينخفض دَين الزبون « \u2068%1$s\u2069 » بـ\u2068%2$s\u2069.</string>
     <string name="ventes_effect_balance_same">الرصيد: دون تغيير للزبون « \u2068%1$s\u2069 ».</string>

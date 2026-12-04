@@ -8,6 +8,7 @@ import com.distrigo.app.data.model.Product
 import com.distrigo.app.data.model.TourneeVenteDraft
 import com.distrigo.app.data.model.TourneeVenteDraftLine
 import com.distrigo.app.data.model.TourneeVenteDraftSnapshot
+import com.distrigo.app.data.repository.BusinessSettingsRepository
 import com.distrigo.app.data.repository.ProductRepository
 import com.distrigo.app.data.repository.TourneeVenteDraftRepository
 import com.distrigo.app.ui.common.DraftAutosave
@@ -27,7 +28,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.distrigo.app.ui.purchases.ProductListFilters
@@ -68,8 +71,13 @@ import androidx.compose.runtime.snapshotFlow
 class TourneeVenteFormSessionViewModel @Inject constructor(
     private val draftRepository  : TourneeVenteDraftRepository,
     private val productRepository: ProductRepository,
+    businessSettings             : BusinessSettingsRepository,
     private val savedState       : SavedStateHandle
 ) : ViewModel(), DraftAutosaveHost<TourneeVenteDraftSnapshot> {
+
+    /** The largest remise allowed, in % of the lines; null for none. The repository checks it again on save. */
+    val remiseMaxPct: StateFlow<Double?> = businessSettings.observeRemiseMaxPct()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // ── Form state ───────────────────────────────────────────────────────────
 
@@ -84,6 +92,14 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
 
     private val _formMontantPaye = MutableStateFlow("")
     val formMontantPaye: StateFlow<String> = _formMontantPaye
+
+    // The remise on the whole sale, as typed, and whether in % (docs/remise_plan.md)
+    private val _formRemiseInput = MutableStateFlow("")
+    val formRemiseInput: StateFlow<String> = _formRemiseInput
+    private val _formRemiseIsPct = MutableStateFlow(false)
+    val formRemiseIsPct: StateFlow<Boolean> = _formRemiseIsPct
+    fun setFormRemiseInput(value: String) { _formRemiseInput.value = value }
+    fun setFormRemiseIsPct(value: Boolean) { _formRemiseIsPct.value = value }
 
 
     fun setFormClient(client: Client?) { _formClient.value = client }
@@ -209,7 +225,7 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
     private val autosave = DraftAutosave(
         host    = this,
         scope   = viewModelScope,
-        signals = listOf(_formClient, _formCartItems, _formNote, _formMontantPaye)
+        signals = listOf(_formClient, _formCartItems, _formNote, _formMontantPaye, _formRemiseInput, _formRemiseIsPct)
     )
 
     /** Writes the current form now rather than waiting out the debounce. */
@@ -249,7 +265,9 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
         note        = _formNote.value,
         montantPaye = _formMontantPaye.value,
         userName    = "",   // "Effectué par" is hidden until it comes from the user profile
-        lastStep    = savedState[KEY_LAST_STEP] ?: ""
+        lastStep    = savedState[KEY_LAST_STEP] ?: "",
+        remiseInput = _formRemiseInput.value,
+        remiseIsPct = _formRemiseIsPct.value
     )
 
     fun setLastStep(route: String) { savedState[KEY_LAST_STEP] = route }
@@ -365,6 +383,8 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
         _overStockProductIds.value = overStock
         _formNote.value            = draft.note
         _formMontantPaye.value     = draft.montantPaye
+        _formRemiseInput.value     = draft.remiseInput
+        _formRemiseIsPct.value     = draft.remiseIsPct
     }
 
     /** Keeps a deleted product's line visible and named instead of dropping it. */
@@ -402,6 +422,8 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
         _formCartItems.value       = emptyList()
         _formNote.value            = ""
         _formMontantPaye.value     = ""
+        _formRemiseInput.value     = ""
+        _formRemiseIsPct.value     = false
         _missingProductIds.value   = emptySet()
         _overStockProductIds.value = emptySet()
     }

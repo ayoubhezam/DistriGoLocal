@@ -34,8 +34,41 @@ object Remise {
     /** Why a remise cannot be saved. */
     enum class Problem { NEGATIVE, PERCENT_OVER_100, OVER_TOTAL, OVER_MAXIMUM }
 
+    /**
+     * The remise as a form holds it: [input] as typed (blank for none), a percentage when [isPercent], on lines adding up
+     * to [gross]. What the totals block shows and what « Confirmer » saves.
+     */
+    data class Entry(val gross: Double, val input: String, val isPercent: Boolean, val typed: Typed?, val problem: Problem?) {
+        /** Text that is not a number: the field says so, and the sale cannot be saved. */
+        val unreadable: Boolean get() = typed == null
+        /** It may be saved as it stands. */
+        val valid: Boolean get() = typed != null && problem == null
+        /** What it takes off: nothing while it is not valid. */
+        val applied: Applied get() = typed?.takeIf { problem == null }?.let { apply(it, gross) } ?: Applied.NONE
+        /** What is left to pay. */
+        val net: Double get() = net(gross, applied)
+    }
+
+    /** [input] in the form's field, read as « Montant payé » reads its own (Amount.paidOrNull). */
+    fun entry(gross: Double, input: String, isPercent: Boolean, maximumPercent: Double?): Entry {
+        val typed = Amount.paidOrNull(input)?.let { Typed(it, isPercent) }
+        return Entry(gross, input, isPercent, typed, typed?.let { problem(it, gross, maximumPercent) })
+    }
+
+    /**
+     * What a form's field holds for a saved remise, and whether it is a percentage: the percentage when it was typed as
+     * one, else the amount; blank for none.
+     */
+    fun inputOf(amount: Double, percent: Double?): Pair<String, Boolean> = when {
+        percent != null -> Amount.inputText(percent) to true
+        amount > 0      -> Amount.inputText(amount) to false
+        else            -> "" to false
+    }
+
     /** [typed] on lines adding up to [gross]: the amount to the centime (a percentage rounded half up), and the %. */
     fun apply(typed: Typed, gross: Double): Applied {
+        // Nothing typed, in DA or in %, is no remise
+        if (typed.value == 0.0) return Applied.NONE
         if (!typed.isPercent) return Applied(Amount.normalize(typed.value), null)
         val percent = normalizePercent(typed.value)
         val amount = BigDecimal.valueOf(gross).multiply(BigDecimal.valueOf(percent))

@@ -7,6 +7,7 @@ import com.distrigo.app.data.local.entity.VenteEntity
 import com.distrigo.app.data.local.entity.VenteItemEntity
 import com.distrigo.app.data.model.DraftBaseState
 import com.distrigo.app.data.model.DraftBlock
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.VenteDraft
 import com.distrigo.app.data.model.VenteDraftLine
 import com.distrigo.app.data.model.VenteDraftSnapshot
@@ -87,7 +88,9 @@ class VenteDraftRepository(private val db: AppDatabase) {
                     updated_at       = now,
                     source_vente_id  = snapshot.sourceVenteId,
                     base_fingerprint = snapshot.baseFingerprint,
-                    base_captured_at = snapshot.sourceVenteId?.let { now }
+                    base_captured_at = snapshot.sourceVenteId?.let { now },
+                    remise_input     = snapshot.remiseInput,
+                    remise_is_pct    = snapshot.remiseIsPct
                 )
             ).toInt()
         }
@@ -103,7 +106,9 @@ class VenteDraftRepository(private val db: AppDatabase) {
                 item_count   = snapshot.lines.size,
                 total        = snapshot.total,
                 last_step    = snapshot.lastStep,
-                updated_at   = now
+                updated_at   = now,
+                remise_input  = snapshot.remiseInput,
+                remise_is_pct = snapshot.remiseIsPct
                 // source_vente_id / base_fingerprint / base_captured_at are set once, at insert:
                 // the base is what the session started from and must not drift under it.
             )
@@ -152,7 +157,8 @@ class VenteDraftRepository(private val db: AppDatabase) {
             montantPaye = prefilledMontantPaye(vente),
             note        = vente.note.orEmpty(),
             userName    = prefilledUserName(),
-            lines       = prefilledLinesFor(items)
+            lines       = prefilledLinesFor(items),
+            remise      = Remise.inputOf(vente.remise, vente.remise_pct)
         )
     }
 
@@ -203,7 +209,9 @@ class VenteDraftRepository(private val db: AppDatabase) {
         baseFingerprint = base_fingerprint,
         baseCapturedAt  = base_captured_at,
         blockState      = block,
-        sourceNumber    = source_vente_id?.let { numberLabel(db.venteDao().getNumero(it), it) }
+        sourceNumber    = source_vente_id?.let { numberLabel(db.venteDao().getNumero(it), it) },
+        remiseInput     = remise_input,
+        remiseIsPct     = remise_is_pct
     )
 
     companion object {

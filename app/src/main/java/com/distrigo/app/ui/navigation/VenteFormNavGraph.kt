@@ -685,7 +685,14 @@ fun NavGraphBuilder.venteFormGraph(
             var saveError by remember { mutableStateOf("") }
             // Edit mode: the saved sale and what saving over it changes, while the user decides.
             var editConfirm by remember { mutableStateOf<Pair<com.distrigo.app.data.model.Vente, List<com.distrigo.app.core.text.UiText>>?>(null) }
-            val total = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitPrice) })
+            val remiseInput by session.formRemiseInput.collectAsStateWithLifecycle()
+            val remiseIsPct by session.formRemiseIsPct.collectAsStateWithLifecycle()
+            val remiseMaxPct by session.remiseMaxPct.collectAsStateWithLifecycle()
+            // The lines' total, the remise as typed (docs/remise_plan.md), and what is left to pay: the payment, the
+            // advance check and « Confirmer » count on that net
+            val gross = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitPrice) })
+            val remise = Remise.entry(gross, remiseInput, remiseIsPct, remiseMaxPct)
+            val total = remise.net
             // Strict stock: a line the dépôt can no longer cover, marked in the cart. A camion sale
             // being edited is checked against the camion by the repository instead.
             val overStockProduct = if (editSource == "camion") null
@@ -708,6 +715,8 @@ fun NavGraphBuilder.venteFormGraph(
                 // that marker, matching what Achats has always done.
                 if (missingProductIds.isNotEmpty() || overStockProduct != null) return
                 val paidAmount = paid ?: return
+                // The field says what is wrong with it; « Confirmer » is off until it is right
+                val typedRemise = remise.typed?.takeIf { remise.valid } ?: return
                 isSaving = true; saveError = ""
                 val items = cartItems.map { ci ->
                     mapOf("product_id" to ci.product.id, "quantity" to ci.quantity, "unit_price" to ci.unitPrice)
@@ -720,8 +729,7 @@ fun NavGraphBuilder.venteFormGraph(
                             id = venteId!!, clientId = formClient!!.id, items = items,
                             note = note.trim().ifEmpty { null }, montantPaye = paidAmount,
                             draftId = session.draftId,
-                            // The form has no remise field yet (docs/remise_plan.md, R2)
-                            remise = Remise.Typed.NONE,
+                            remise = typedRemise,
                             onSuccess = {
                                 session.onCommitted()
                                 clientViewModel.loadTransactions(formClient!!.id)
@@ -735,8 +743,7 @@ fun NavGraphBuilder.venteFormGraph(
                             clientId = formClient!!.id, tourneeId = null, source = "depot", items = items,
                             note = note.trim().ifEmpty { null }, montantPaye = paidAmount,
                             draftId = session.draftId,
-                            // The form has no remise field yet (docs/remise_plan.md, R2)
-                            remise = Remise.Typed.NONE,
+                            remise = typedRemise,
                             onSuccess = {
                                 session.onCommitted()
                                 clientViewModel.loadTransactions(formClient!!.id)
@@ -774,8 +781,9 @@ fun NavGraphBuilder.venteFormGraph(
                         lines    = cartItems.map {
                             com.distrigo.app.ui.ventes.EditedLine(it.product.id, it.product.name, it.product.unit_type, it.quantity)
                         },
-                        newTotal = total,
-                        newPaid  = paidAmount,
+                        newTotal  = total,
+                        newPaid   = paidAmount,
+                        newRemise = remise.applied.amount,
                         money    = money
                     )
                     if (effects.isEmpty()) doSave() else editConfirm = saved to effects
@@ -805,7 +813,10 @@ fun NavGraphBuilder.venteFormGraph(
                 title               = if (venteId != null) (documentLabel("vente", venteId, session::documentLabel)?.let { stringResource(R.string.ventes_edit_title_with_number, it) } ?: stringResource(R.string.ventes_edit_sale)) else stringResource(R.string.dashboard_sale_depot),
                 selectedClient      = formClient,
                 cartItems           = cartItems,
-                total               = total,
+                remise              = remise,
+                remiseMaxPct        = remiseMaxPct,
+                onRemiseInputChange = { session.setFormRemiseInput(it) },
+                onRemiseIsPctChange = { session.setFormRemiseIsPct(it) },
                 montantPaye         = montantPaye,
                 onMontantPayeChange = { session.setFormMontantPaye(it) },
                 note                = note,

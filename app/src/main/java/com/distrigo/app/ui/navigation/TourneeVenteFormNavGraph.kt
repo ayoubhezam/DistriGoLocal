@@ -604,7 +604,14 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
             var isSaving by remember { mutableStateOf(false) }
             // Why the last save failed: it rolled back and the draft is kept, so the reason is said by the button
             var saveError by remember { mutableStateOf("") }
-            val total = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitPrice) })
+            val remiseInput by session.formRemiseInput.collectAsStateWithLifecycle()
+            val remiseIsPct by session.formRemiseIsPct.collectAsStateWithLifecycle()
+            val remiseMaxPct by session.remiseMaxPct.collectAsStateWithLifecycle()
+            // The lines' total, the remise as typed (docs/remise_plan.md), and what is left to pay: the payment, the
+            // advance check and « Confirmer » count on that net
+            val gross = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitPrice) })
+            val remise = Remise.entry(gross, remiseInput, remiseIsPct, remiseMaxPct)
+            val total = remise.net
 
             // One reason at a time, deleted first: a product that no longer exists cannot also be
             // over-stocked, and telling someone to reduce a quantity on a line they have to remove
@@ -634,6 +641,8 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                 // button would appear to do nothing at all.
                 if (blockedReason != null) return
                 val paidAmount = paid ?: return
+                // The field says what is wrong with it; « Confirmer » is off until it is right
+                val typedRemise = remise.typed?.takeIf { remise.valid } ?: return
                 isSaving = true; saveError = ""
                 val items = cartItems.map { ci ->
                     mapOf(
@@ -656,8 +665,7 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                         // recalculation throw, the whole thing rolls back and the unsaved work is
                         // still there to resume.
                         tourneeDraftId = session.draftId,
-                        // The form has no remise field yet (docs/remise_plan.md, R2)
-                        remise      = Remise.Typed.NONE,
+                        remise      = typedRemise,
                         onSuccess   = {
                             session.onCommitted()
                             viewModel.refreshAfterVenteChange(tourneeId)
@@ -708,7 +716,10 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                 title               = stringResource(R.string.tournees_sale_title, tourneeId),
                 selectedClient      = formClient,
                 cartItems           = cartItems,
-                total               = total,
+                remise              = remise,
+                remiseMaxPct        = remiseMaxPct,
+                onRemiseInputChange = { session.setFormRemiseInput(it) },
+                onRemiseIsPctChange = { session.setFormRemiseIsPct(it) },
                 montantPaye         = montantPaye,
                 onMontantPayeChange = { session.setFormMontantPaye(it) },
                 note                = note,

@@ -124,6 +124,53 @@ class RemiseTest {
         assertEquals(listOf(120.0), Remise.spread(listOf(1_200.0), 120.0))
     }
 
+    // ── The form's field ──
+
+    @Test
+    fun aBlankFieldIsNoRemiseAndZeroTypedIsNoneEither() {
+        val blank = Remise.entry(1_000.0, "", isPercent = false, maximumPercent = null)
+        assertEquals(true, blank.valid)
+        assertEquals(Applied.NONE, blank.applied)
+        assertEquals(1_000.0, blank.net, 0.0)
+        // « 0 » in % keeps no percentage: nothing to follow on an edit
+        assertEquals(Applied.NONE, Remise.apply(pct(0.0), 1_000.0))
+        assertEquals(Applied.NONE, Remise.entry(1_000.0, "0", isPercent = true, maximumPercent = null).applied)
+    }
+
+    @Test
+    fun theFieldIsReadAsTyped() {
+        val tenPercent = Remise.entry(1_000.0, "10", isPercent = true, maximumPercent = null)
+        assertEquals(Applied(100.0, 10.0), tenPercent.applied)
+        assertEquals(900.0, tenPercent.net, 0.0)
+        // A French keyboard's comma
+        assertEquals(Applied(12.5, null), Remise.entry(1_000.0, "12,5", isPercent = false, maximumPercent = null).applied)
+    }
+
+    @Test
+    fun aFieldThatBreaksARuleTakesNothingOff() {
+        val over = Remise.entry(1_000.0, "1500", isPercent = false, maximumPercent = null)
+        assertEquals(Problem.OVER_TOTAL, over.problem)
+        assertEquals(false, over.valid)
+        assertEquals(Applied.NONE, over.applied)
+        assertEquals(1_000.0, over.net, 0.0)
+        val overMax = Remise.entry(1_000.0, "15", isPercent = true, maximumPercent = 10.0)
+        assertEquals(Problem.OVER_MAXIMUM, overMax.problem)
+        // Text a draft kept from before the field cleaned what was typed
+        val unreadable = Remise.entry(1_000.0, "1.2.3", isPercent = false, maximumPercent = null)
+        assertEquals(true, unreadable.unreadable)
+        assertEquals(false, unreadable.valid)
+        assertEquals(1_000.0, unreadable.net, 0.0)
+    }
+
+    @Test
+    fun aSavedRemiseFillsTheFieldAsItWasTyped() {
+        assertEquals("10" to true, Remise.inputOf(100.0, 10.0))
+        assertEquals("2.5" to true, Remise.inputOf(8.33, 2.5))
+        assertEquals("150" to false, Remise.inputOf(150.0, null))
+        assertEquals("12.5" to false, Remise.inputOf(12.5, null))
+        assertEquals("" to false, Remise.inputOf(0.0, null))
+    }
+
     @Test
     fun aPercentageIsWrittenWithoutTrailingZeros() {
         assertEquals("10", Remise.percentFigure(10.0))

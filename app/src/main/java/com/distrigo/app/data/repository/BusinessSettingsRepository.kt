@@ -103,6 +103,12 @@ class BusinessSettingsRepository(
         emitAll(dao.observeCostMethod().map { CostMethod.fromKey(it) }.distinctUntilChanged())
     }
 
+    /** The largest remise a bon may carry, in % of its lines; null for no maximum (docs/remise_plan.md). */
+    fun observeRemiseMaxPct(): Flow<Double?> = flow {
+        importLegacyIfNeeded()
+        emitAll(dao.observeRemiseMaxPct().distinctUntilChanged())
+    }
+
     /** From the next receipt on: one already received keeps the cost it gave. */
     suspend fun setCostMethod(method: CostMethod) {
         importLegacyIfNeeded()

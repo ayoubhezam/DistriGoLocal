@@ -133,6 +133,9 @@ alternatives after it. Change any line by giving its number and your choice.
 | 92 | Format des montants | تنسيق المبالغ | |
 | 93 | DA | DA | kept (D5) |
 | 175 | Avance (payé au-delà du total ; solde en avance) | تسبيق | owner, 2026-11-09: one word everywhere — « Avance », « (AVANCÉ) », « En avance » (لديهم تسبيق) |
+| 176 | Remise (on the whole bon, in DA or %) | تخفيض | owner, 2026-12-04 (docs/remise_plan.md D2) |
+| 177 | Total après remise | المجموع بعد التخفيض | owner, 2026-12-04; shown once a Timbre line exists (D3) |
+| 178 | Net à payer | الصافي للدفع | owner, 2026-12-04 |
 
 ## 5. Mon objectif and commissions
 
