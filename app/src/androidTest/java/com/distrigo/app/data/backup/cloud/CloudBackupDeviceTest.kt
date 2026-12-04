@@ -320,6 +320,57 @@ class CloudBackupDeviceTest {
         assertTrue(workManager.getWorkInfosForUniqueWork(CloudBackupScheduler.WORK_NAME).get().all { it.state == WorkInfo.State.CANCELLED })
     }
 
+    @Test
+    fun aWaitingBackupTakesTheNewNetworkSetting() {
+        // The M34, 2026-12-02: the first backup, asked at the link under « Wi-Fi only », still waited for Wi-Fi on 4G
+        // after « Autoriser les données mobiles » was turned on.
+        val configuration = Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build()
+        WorkManagerTestInitHelper.initializeTestWorkManager(context, configuration)
+        val workManager = WorkManager.getInstance(context)
+        val clock = { Instant.parse("2026-12-02T09:00:00Z") }
+        val scheduler = CloudBackupScheduler({ workManager }, store, clock = clock)
+        fun works(name: String) = workManager.getWorkInfosForUniqueWork(name).get()
+
+        scheduler.apply()
+        scheduler.backupNow()
+        val first = works(CloudBackupScheduler.NOW_NAME).single()
+        assertEquals(WorkInfo.State.ENQUEUED, first.state)
+        assertEquals(NetworkType.UNMETERED, first.constraints.requiredNetworkType)
+
+        store.update { it.copy(allowMobileData = true) }
+        scheduler.apply()
+        val retuned = works(CloudBackupScheduler.NOW_NAME).single()
+        assertEquals("the same run, not a second one", first.id, retuned.id)
+        assertEquals(WorkInfo.State.ENQUEUED, retuned.state)
+        assertEquals(NetworkType.CONNECTED, retuned.constraints.requiredNetworkType)
+        assertTrue("still « Sauvegarder maintenant »", CloudBackupScheduler.NOW_NAME in retuned.tags)
+
+        store.update { it.copy(allowMobileData = false) }
+        scheduler.apply()
+        assertEquals(NetworkType.UNMETERED, works(CloudBackupScheduler.NOW_NAME).single().constraints.requiredNetworkType)
+
+        // With nothing waiting, a settings change asks for no backup.
+        workManager.cancelUniqueWork(CloudBackupScheduler.NOW_NAME).result.get()
+        store.update { it.copy(allowMobileData = true) }
+        scheduler.apply()
+        assertTrue(works(CloudBackupScheduler.NOW_NAME).all { it.state.isFinished })
+
+        // A night's catch-up, waiting under « Wi-Fi only », takes the new rule the same way.
+        store.update { it.copy(allowMobileData = false) }
+        val probe = FakeProbe(workManager, state = WorkInfo.State.RUNNING, planned = emptySet())
+        val night = CloudBackupScheduler({ workManager }, store, clock = clock, probe = probe, pause = {}, warn = {})
+        assertEquals(CloudJobHealth.Verdict.Lost(wasRunning = true), night.ensureScheduled())
+        val catchUp = works(CloudBackupScheduler.CATCH_UP_NAME).single()
+        assertEquals(NetworkType.UNMETERED, catchUp.constraints.requiredNetworkType)
+        store.update { it.copy(allowMobileData = true) }
+        night.apply()
+        val catchUpNow = works(CloudBackupScheduler.CATCH_UP_NAME).single()
+        assertEquals(catchUp.id, catchUpNow.id)
+        assertEquals(WorkInfo.State.ENQUEUED, catchUpNow.state)
+        assertEquals(NetworkType.CONNECTED, catchUpNow.constraints.requiredNetworkType)
+        assertTrue("the night's other conditions stay", catchUpNow.constraints.requiresBatteryNotLow())
+    }
+
     /** WorkManager's own entries, but Android's list as [planned] says and WorkManager's state as [state] says. */
     /**
      * The workers' scheduler: on a test WorkManager, never the app's, so a test run doesn't move the phone's real

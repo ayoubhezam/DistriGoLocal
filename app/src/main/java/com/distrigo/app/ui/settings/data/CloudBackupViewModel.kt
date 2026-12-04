@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.distrigo.app.R
@@ -83,8 +84,11 @@ sealed class CloudStep {
 
 enum class SecretPurpose { JOIN, RESTORE, RELOCK }
 
-/** « Sauvegarder maintenant » or the nightly job, as WorkManager reports it. */
-data class CloudJob(val label: String, val waiting: Boolean)
+/**
+ * « Sauvegarder maintenant » or the nightly job, as WorkManager reports it. [wifiOnly]: it is [waiting] for Wi-Fi, as
+ * the job itself says (not the setting).
+ */
+data class CloudJob(val label: String, val waiting: Boolean, val wifiOnly: Boolean = false)
 
 /** One thing to tell, once, above the cards. */
 data class CloudMessage(val text: String, val isError: Boolean)
@@ -302,7 +306,7 @@ class CloudBackupViewModel @Inject constructor(
     /** « J'ai noté le code »: the link is done, the first backup starts. */
     fun recoveryCodeNoted() {
         _step.value = null
-        linked()
+        viewModelScope.launch { linked() }
     }
 
     fun submitSecret(secret: String) {
@@ -342,9 +346,11 @@ class CloudBackupViewModel @Inject constructor(
     }
 
     /** After a new link: the job matches the state, the first backup goes, notifications are asked for. */
-    private fun linked() {
-        scheduler.apply()
-        scheduler.backupNow()
+    private suspend fun linked() {
+        withContext(Dispatchers.IO) {
+            scheduler.apply()
+            scheduler.backupNow()
+        }
         _message.value = CloudMessage(settingsText(R.string.cloud_linked_done), false)
         _askNotifications.tryEmit(Unit)
         refresh()
@@ -507,8 +513,10 @@ class CloudBackupViewModel @Inject constructor(
 
     private fun jobOf(info: WorkInfo): CloudJob {
         if (info.state == WorkInfo.State.ENQUEUED) {
-            val wifi = !_status.value.state.allowMobileData
-            return CloudJob(settingsText(if (wifi) R.string.cloud_step_waiting_wifi else R.string.cloud_step_waiting_network), waiting = true)
+            // What the job waits for, not what the setting says: until 2026-12-02 a waiting job kept the rule it was
+            // asked under, and the screen said « réseau » while it waited for Wi-Fi.
+            val wifi = info.constraints.requiredNetworkType == NetworkType.UNMETERED
+            return CloudJob(settingsText(if (wifi) R.string.cloud_step_waiting_wifi else R.string.cloud_step_waiting_network), waiting = true, wifiOnly = wifi)
         }
         val data = info.progress
         val sent = data.getLong(CloudBackupWorker.KEY_SENT, 0)

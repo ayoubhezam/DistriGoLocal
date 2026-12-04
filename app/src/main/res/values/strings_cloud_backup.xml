@@ -40,6 +40,9 @@
     <string name="cloud_step_waiting_wifi">En attente du Wi-Fi…</string>
     <string name="cloud_step_waiting_network">En attente du réseau…</string>
     <string name="cloud_can_leave">Vous pouvez quitter cet écran.</string>
+    <string name="cloud_locked_running">« Restaurer », « Changer de compte » et « Délier » attendent la fin de la sauvegarde en cours.</string>
+    <string name="cloud_locked_waiting">« Restaurer », « Changer de compte » et « Délier » attendent que la sauvegarde en attente soit envoyée.</string>
+    <string name="cloud_locked_waiting_wifi">« Restaurer », « Changer de compte » et « Délier » attendent que la sauvegarde soit envoyée. Elle attend le Wi-Fi : pour l\'envoyer sans, activez « Autoriser les données mobiles ».</string>
 
     <string name="cloud_create_title">Créer le mot de passe de sauvegarde</string>
     <string name="cloud_create_text">Vos sauvegardes seront dans le Google Drive de %1$s. Pour restaurer sur un nouveau téléphone, il faudra ce compte ET ce mot de passe (ou le code de récupération).</string>

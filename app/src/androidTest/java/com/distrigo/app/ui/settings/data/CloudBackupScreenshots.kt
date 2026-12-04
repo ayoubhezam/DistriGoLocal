@@ -21,7 +21,7 @@ import com.distrigo.app.data.backup.cloud.CloudBackupMeta
 import com.distrigo.app.data.backup.cloud.CloudBackupProblem
 import com.distrigo.app.data.backup.cloud.CloudBackupState
 import com.distrigo.app.ui.theme.DistriGoTheme
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,7 +70,7 @@ class CloudBackupScreenshots {
         "4-linked-quota" to Scene(CloudStatus(loaded = true, businessId = "biz-1", state = linked.copy(lastProblem = CloudBackupProblem.QUOTA_EXCEEDED, problemStreak = 1, allowMobileData = true))),
         "5-linked-reconnect" to Scene(
             CloudStatus(loaded = true, businessId = "biz-1", state = linked.copy(lastProblem = CloudBackupProblem.NEEDS_CONSENT, problemStreak = 1, includePhotos = false)),
-            job = CloudJob(text.getString(R.string.cloud_step_waiting_wifi), waiting = true),
+            job = CloudJob(text.getString(R.string.cloud_step_waiting_wifi), waiting = true, wifiOnly = true),
         ),
         "6-create-password" to Scene(
             CloudStatus(loaded = true, businessId = "biz-1"), step = CloudStep.CreatePassword("owner@gmail.com"),
@@ -138,6 +138,7 @@ class CloudBackupScreenshots {
                 File(out, "$lang-${state.first}.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
-        assertTrue(out.listFiles()!!.size == 24)
+        // Every scene, in both languages (was a fixed 24, stale since the 13th scene, 2026-11-17)
+        assertEquals(2 * states(target).size, out.listFiles()!!.size)
     }
 }

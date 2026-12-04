@@ -40,6 +40,9 @@
     <string name="cloud_step_waiting_wifi">في انتظار ⁨Wi-Fi⁩…</string>
     <string name="cloud_step_waiting_network">في انتظار الشبكة…</string>
     <string name="cloud_can_leave">يمكنك مغادرة هذه الشاشة.</string>
+    <string name="cloud_locked_running">« استعادة » و« تغيير الحساب » و« إلغاء الربط » متاحة بعد انتهاء النسخ الاحتياطي الجاري.</string>
+    <string name="cloud_locked_waiting">« استعادة » و« تغيير الحساب » و« إلغاء الربط » متاحة بعد إرسال النسخة الاحتياطية المنتظرة.</string>
+    <string name="cloud_locked_waiting_wifi">« استعادة » و« تغيير الحساب » و« إلغاء الربط » متاحة بعد إرسال النسخة الاحتياطية. هي في انتظار ⁨Wi-Fi⁩: لإرسالها دونه، فعّل « السماح ببيانات الهاتف المحمول ».</string>
 
     <string name="cloud_create_title">إنشاء كلمة مرور النسخ الاحتياطي</string>
     <string name="cloud_create_text">ستكون نسخك الاحتياطية في ⁨Google Drive⁩ الخاص بـ ⁨%1$s⁩. للاستعادة على هاتف جديد، ستحتاج إلى هذا الحساب وإلى كلمة المرور هذه (أو رمز الاسترداد).</string>

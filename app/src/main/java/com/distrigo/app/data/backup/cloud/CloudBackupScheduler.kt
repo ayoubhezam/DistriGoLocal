@@ -6,15 +6,18 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.distrigo.app.data.backup.auto.AutoBackupScheduler
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -101,36 +104,55 @@ class CloudBackupScheduler(
         CloudJobHealth.verdict(probe.works(WORK_NAME), probe.plannedIds(), probe.runningHere())
 
     /**
-     * After linking, unlinking or a settings change: the job matches the state. UPDATE keeps the timing and takes the
-     * new network rule.
+     * After linking, unlinking or a settings change: the jobs match the state. UPDATE keeps the daily job's timing and
+     * takes the new network rule. A « Sauvegarder maintenant » or a catch-up still waiting takes it too: each one keeps
+     * the rule it was asked under, so on the M34 (2026-12-02) the first backup, asked at the link under « Wi-Fi only »,
+     * still waited for Wi-Fi on 4G after « Autoriser les données mobiles » was turned on. Blocking: not on the main
+     * thread.
      */
     fun apply() {
         val state = store.read()
         if (state.linked && state.enabled) schedule(state, ExistingPeriodicWorkPolicy.UPDATE) else workManager().cancelUniqueWork(WORK_NAME)
-        if (!state.linked) workManager().cancelUniqueWork(NOW_NAME)
-        if (!state.linked || !state.enabled) workManager().cancelUniqueWork(CATCH_UP_NAME)
+        if (state.linked) retune(NOW_NAME, state) { nowRequest(state, it) } else workManager().cancelUniqueWork(NOW_NAME)
+        if (state.linked && state.enabled) retune(CATCH_UP_NAME, state) { catchUpRequest(state, it) } else workManager().cancelUniqueWork(CATCH_UP_NAME)
+    }
+
+    /**
+     * The one-off run [name], if it is still waiting, gets [request]'s conditions (those of [state]) under its own id,
+     * so it stays the same run. One already running is left alone: [WorkManager.updateWork] never stops it.
+     */
+    private fun retune(name: String, state: CloudBackupState, request: (UUID) -> OneTimeWorkRequest) {
+        val waiting = workManager().getWorkInfosForUniqueWork(name).get().firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return
+        val result = workManager().updateWork(request(waiting.id)).get()
+        Log.i(TAG, "$name, waiting: now needs ${networkFor(state)} ($result)")
     }
 
     /** « Sauvegarder maintenant »: one run now, even when nothing changed. A run already queued is kept. */
     fun backupNow() {
-        val request = OneTimeWorkRequestBuilder<CloudBackupWorker>()
+        workManager().enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.KEEP, nowRequest(store.read()))
+    }
+
+    private fun nowRequest(state: CloudBackupState, id: UUID? = null): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<CloudBackupWorker>()
+            .apply { if (id != null) setId(id) }
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(networkFor(store.read())).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(networkFor(state)).build())
             .setInputData(workDataOf(CloudBackupWorker.KEY_MANUAL to true))
             .addTag(NOW_NAME)
             .build()
-        workManager().enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.KEEP, request)
-    }
 
     /** A night's run again, under the daily job's conditions; counted as a scheduled run. */
     private fun catchUp(state: CloudBackupState) {
-        val request = OneTimeWorkRequestBuilder<CloudBackupWorker>()
+        workManager().enqueueUniqueWork(CATCH_UP_NAME, ExistingWorkPolicy.KEEP, catchUpRequest(state))
+    }
+
+    private fun catchUpRequest(state: CloudBackupState, id: UUID? = null): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<CloudBackupWorker>()
+            .apply { if (id != null) setId(id) }
             .setConstraints(constraints(state))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
             .addTag(CATCH_UP_NAME)
             .build()
-        workManager().enqueueUniqueWork(CATCH_UP_NAME, ExistingWorkPolicy.KEEP, request)
-    }
 
     private fun constraints(state: CloudBackupState) = Constraints.Builder()
         .setRequiredNetworkType(networkFor(state))

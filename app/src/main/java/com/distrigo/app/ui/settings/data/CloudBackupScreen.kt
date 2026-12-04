@@ -76,6 +76,9 @@ import com.distrigo.app.data.backup.cloud.BackupPassword
 import com.distrigo.app.data.backup.cloud.CloudBackupProblem
 import com.distrigo.app.data.backup.cloud.CloudBackupState
 import com.distrigo.app.ui.common.ltrIsolate
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
 import com.distrigo.app.ui.designsystem.BrandCard
 import com.distrigo.app.ui.designsystem.BrandCardBody
 import com.distrigo.app.ui.designsystem.BrandCardHeader
@@ -312,15 +315,35 @@ private fun LinkedCards(state: CloudBackupState, batteryRestricted: Boolean, job
 
     BrandCard {
         BrandCardHeader(Icons.Outlined.ManageAccounts, stringResource(R.string.cloud_manage))
-        BrandActionRow(Icons.Outlined.Restore, stringResource(R.string.cloud_restore), enabled = !busy && job == null, onClick = actions.startRestore)
+        // Three of these wait for a backup that runs or waits. Say so, and how a wait for Wi-Fi ends: until 2026-12-02
+        // they only stopped opening, with no word why.
+        val locked = job != null
+        if (job != null) BrandCardBody { BrandNotice(stringResource(lockedReason(job)), DsColors.PrimaryDark, DsColors.PrimaryLight) }
+        Locked(locked) { BrandActionRow(Icons.Outlined.Restore, stringResource(R.string.cloud_restore), enabled = !busy && !locked, onClick = actions.startRestore) }
         BrandRowDivider()
         BrandActionRow(Icons.Outlined.Password, stringResource(R.string.cloud_change_password), enabled = !busy, onClick = actions.askChangePassword)
         BrandRowDivider()
-        BrandActionRow(Icons.Outlined.AccountCircle, stringResource(R.string.cloud_change_account), enabled = !busy && job == null, onClick = actions.askChangeAccount)
+        Locked(locked) { BrandActionRow(Icons.Outlined.AccountCircle, stringResource(R.string.cloud_change_account), enabled = !busy && !locked, onClick = actions.askChangeAccount) }
         BrandRowDivider()
-        BrandActionRow(Icons.Outlined.LinkOff, stringResource(R.string.cloud_unlink), enabled = !busy && job == null, onClick = actions.askUnlink)
+        Locked(locked) { BrandActionRow(Icons.Outlined.LinkOff, stringResource(R.string.cloud_unlink), enabled = !busy && !locked, onClick = actions.askUnlink) }
     }
 }
+
+/** Why « Restaurer », « Changer de compte » and « Délier » wait: a backup runs, or waits (for Wi-Fi: how to send it without). */
+@StringRes
+private fun lockedReason(job: CloudJob): Int = when {
+    !job.waiting -> R.string.cloud_locked_running
+    job.wifiOnly -> R.string.cloud_locked_waiting_wifi
+    else -> R.string.cloud_locked_waiting
+}
+
+/** A row that waits for the backup, greyed while it does. */
+@Composable
+private fun Locked(locked: Boolean, row: @Composable () -> Unit) {
+    Box(Modifier.alpha(if (locked) LOCKED_ALPHA else 1f)) { row() }
+}
+
+private const val LOCKED_ALPHA = 0.45f
 
 /**
  * DistriGo's page in Android's settings, where « Batterie › Sans restriction » is (Samsung and stock Android alike).
