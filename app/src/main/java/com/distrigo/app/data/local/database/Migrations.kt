@@ -1362,6 +1362,23 @@ val MIGRATION_69_70 = object : Migration(69, 70) {
 }
 
 /**
+ * Version 71 (docs/remise_plan.md, R1; owner, 2026-12-04): a remise on the whole sale. `ventes.total` stays what is to be
+ * paid; the remise (DA) and the percentage typed are kept beside it. The two sale drafts keep the remise as typed; the
+ * business gets an optional maximum. Every existing sale has no remise, so no figure changes.
+ */
+val MIGRATION_70_71 = object : Migration(70, 71) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `ventes` ADD COLUMN `remise` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `ventes` ADD COLUMN `remise_pct` REAL")
+        for (draft in listOf("vente_drafts", "tournee_vente_drafts")) {
+            db.execSQL("ALTER TABLE `$draft` ADD COLUMN `remise_input` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `$draft` ADD COLUMN `remise_is_pct` INTEGER NOT NULL DEFAULT 0")
+        }
+        db.execSQL("ALTER TABLE `business_settings` ADD COLUMN `remise_max_pct` REAL")
+    }
+}
+
+/**
  * The price history as the bons give it: one row per bon line, its cost at the bon's date and supplier (DB-01). The
  * rows replaced are recorded as deleted by the tombstone triggers, as any delete is.
  */
@@ -1403,6 +1420,7 @@ internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_67_68,
     MIGRATION_68_69,
     MIGRATION_69_70,
+    MIGRATION_70_71,
 ).map(LicenseWriteGate::lifting).toTypedArray()
 
 /**

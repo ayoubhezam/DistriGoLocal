@@ -33,4 +33,9 @@
     <string name="error_camion_stock_negative">Stock camion insuffisant pour « %1$s » : l\'opération le laisserait à %2$s.</string>
     <string name="error_vente_client_changed">Le client d\'une vente ne peut pas être changé.</string>
     <string name="error_bon_received_edit">Un bon reçu ne peut pas être modifié : rouvrez-le d\'abord.</string>
+    <!-- Remise on a whole bon (docs/remise_plan.md). %1$s: a percentage already written, « 10 % ». -->
+    <string name="error_remise_negative">La remise ne peut pas être négative.</string>
+    <string name="error_remise_percent_over_100">Une remise ne peut pas dépasser %1$s.</string>
+    <string name="error_remise_over_total">La remise dépasse le total des lignes.</string>
+    <string name="error_remise_over_maximum">La remise dépasse le maximum autorisé (%1$s).</string>
 </resources>

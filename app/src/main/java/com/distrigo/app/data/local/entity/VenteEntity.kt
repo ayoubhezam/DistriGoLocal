@@ -54,5 +54,15 @@ data class VenteEntity(
      * (REP-02, v67): a cache, written by the party's recomputeBalance — see PaymentAllocation. 0 when settled.
      */
     @ColumnInfo(defaultValue = "0")
-    val reste: Double = 0.0
+    val reste: Double = 0.0,
+    /**
+     * The remise on the whole sale, in DA (docs/remise_plan.md, v71): [total] is what is left to pay once it is taken
+     * off, and the lines add up to `total + remise`. 0 when none.
+     */
+    //
+    // Last, with remise_pct after it: MIGRATION_70_71 appends them in this order.
+    @ColumnInfo(defaultValue = "0")
+    val remise: Double = 0.0,
+    /** The percentage typed, when the remise was typed as one; null when it was typed in DA, or when there is none. */
+    val remise_pct: Double? = null
 )

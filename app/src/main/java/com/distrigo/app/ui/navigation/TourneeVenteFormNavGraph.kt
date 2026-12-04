@@ -1,5 +1,6 @@
 package com.distrigo.app.ui.navigation
 
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.core.text.appText
 import com.distrigo.app.ui.common.ScrollToTopBox
 import com.distrigo.app.ui.common.ScrollTopClearance
@@ -655,6 +656,8 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                         // recalculation throw, the whole thing rolls back and the unsaved work is
                         // still there to resume.
                         tourneeDraftId = session.draftId,
+                        // The form has no remise field yet (docs/remise_plan.md, R2)
+                        remise      = Remise.Typed.NONE,
                         onSuccess   = {
                             session.onCommitted()
                             viewModel.refreshAfterVenteChange(tourneeId)

@@ -117,12 +117,17 @@ interface VenteDao {
     @Query("UPDATE ventes SET status = :status WHERE id = :id")
     suspend fun updateVenteStatus(id: Int, status: String)
 
+    /** [total] is the net, [remise] (DA) and [remisePct] beside it (docs/remise_plan.md). */
     @Query("""
         UPDATE ventes
-        SET note = :note, montant_paye = :montantPaye, total = :total, user_name = :userName
+        SET note = :note, montant_paye = :montantPaye, total = :total, user_name = :userName,
+            remise = :remise, remise_pct = :remisePct
         WHERE id = :id
     """)
-    suspend fun updateVenteFields(id: Int, note: String?, montantPaye: Double, total: Double, userName: String?)
+    suspend fun updateVenteFields(
+        id: Int, note: String?, montantPaye: Double, total: Double, userName: String?,
+        remise: Double, remisePct: Double?,
+    )
 
     @Query("DELETE FROM ventes WHERE id = :id")
     suspend fun deleteVenteById(id: Int)

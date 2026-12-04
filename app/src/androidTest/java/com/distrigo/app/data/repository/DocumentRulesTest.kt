@@ -7,8 +7,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.data.local.database.AppDatabase
 import com.distrigo.app.data.local.database.withChangeTracking
 import com.distrigo.app.data.local.database.withDeviceIdentity
+import com.distrigo.app.data.local.entity.BusinessSettingsEntity
 import com.distrigo.app.data.local.entity.ClientEntity
 import com.distrigo.app.data.local.entity.SupplierEntity
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.UnsettledBalanceException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -227,5 +229,69 @@ class DocumentRulesTest {
         assertEquals("corrigé", updated.note)
         assertEquals(300.0, updated.total, 0.0)
         assertEquals(7.0, stockOf(soda).stock, 0.0)
+    }
+
+    // ── A remise on the whole sale (docs/remise_plan.md) ──
+
+    private fun pct(value: Double) = Remise.Typed(value, isPercent = true)
+    private fun da(value: Double) = Remise.Typed(value, isPercent = false)
+
+    private fun saleWithRemise(remise: Remise.Typed, quantity: Double = 10.0, paid: Double = 0.0, productId: Int) = runBlocking {
+        repo.createVente(clientId, null, "depot", listOf(line(productId, quantity)), null, paid, remise = remise)
+    }
+
+    @Test
+    fun aRemiseLeavesTheNetToPayOnTheSaleAndTheBalance() {
+        val soda = product("Selecto", stock = 20.0)
+        // 10 × 100 = 1 000, 10 % off: 900 to pay, 400 paid
+        saleWithRemise(pct(10.0), paid = 400.0, productId = soda)
+        val vente = runBlocking { db.venteDao().getVentesWithDetails(null) }.single().vente
+        assertEquals(900.0, vente.total, 0.0)
+        assertEquals(100.0, vente.remise, 0.0)
+        assertEquals(10.0, vente.remise_pct!!, 0.0)
+        val saved = runBlocking { db.venteDao().getVenteById(vente.id) }!!
+        assertEquals(500.0, saved.reste, 0.0)
+        assertEquals(500.0, runBlocking { db.clientDao().getClientById(clientId) }!!.balance, 0.0)
+        // The lines and the stock are the goods as sold, before the remise
+        assertEquals(1_000.0, runBlocking { db.venteDao().getItemsForVente(vente.id) }.sumOf { it.total_price }, 0.0)
+        assertEquals(10.0, stockOf(soda).stock, 0.0)
+        // The domain model gives the gross back
+        assertEquals(1_000.0, runBlocking { repo.getVente(vente.id) }.gross, 0.0)
+    }
+
+    @Test
+    fun anEditTakesThePercentageOfTheNewLinesAndKeepsAnAmountAsTyped() {
+        val soda = product("Selecto", stock = 50.0)
+        saleWithRemise(pct(10.0), productId = soda)
+        val id = runBlocking { db.venteDao().getVentesWithDetails(null) }.single().vente.id
+        fun edit(remise: Remise.Typed) = runBlocking {
+            repo.updateVente(id, clientId, listOf(line(soda, 15.0)), null, 0.0, remise = remise)
+            db.venteDao().getVenteById(id)!!
+        }
+
+        // 15 × 100 = 1 500: 10 % is now 150
+        edit(pct(10.0)).let { assertEquals(1_350.0, it.total, 0.0); assertEquals(150.0, it.remise, 0.0); assertEquals(10.0, it.remise_pct!!, 0.0) }
+        // 100 DA stays 100 DA, with no percentage
+        edit(da(100.0)).let { assertEquals(1_400.0, it.total, 0.0); assertEquals(100.0, it.remise, 0.0); assertEquals(null, it.remise_pct) }
+        // Taken off
+        edit(Remise.Typed.NONE).let { assertEquals(1_500.0, it.total, 0.0); assertEquals(0.0, it.remise, 0.0) }
+        assertEquals(1_500.0, runBlocking { db.clientDao().getClientById(clientId) }!!.balance, 0.0)
+    }
+
+    @Test
+    fun refusesARemiseThatMakesNoSense() {
+        val soda = product("Selecto", stock = 50.0)
+        refused("négative") { saleWithRemise(da(-1.0), productId = soda) }
+        refused("dépasser") { saleWithRemise(pct(100.5), productId = soda) }
+        refused("dépasse le total") { saleWithRemise(da(1_000.01), productId = soda) }
+        assertTrue(runBlocking { db.venteDao().getVentesWithDetails(null) }.isEmpty())
+
+        // The business allows 10 % at most, in % and in DA alike
+        runBlocking { db.businessSettingsDao().insertIfAbsent(BusinessSettingsEntity(business_name = null, business_phone = null, logo_ref = null)) }
+        db.openHelper.writableDatabase.execSQL("UPDATE business_settings SET remise_max_pct = 10 WHERE id = 1")
+        refused("maximum") { saleWithRemise(pct(12.5), productId = soda) }
+        refused("maximum") { saleWithRemise(da(100.01), productId = soda) }
+        saleWithRemise(da(100.0), productId = soda)
+        assertEquals(900.0, runBlocking { db.venteDao().getVentesWithDetails(null) }.single().vente.total, 0.0)
     }
 }

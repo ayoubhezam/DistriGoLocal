@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.distrigo.app.data.model.UnsettledBalanceException
 import com.distrigo.app.data.model.CostMethod
+import com.distrigo.app.core.format.percentText
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
 class ProductRepository(
@@ -192,7 +193,9 @@ class ProductRepository(
         client_image_uri = this.client_image_uri,  // ← جديد
         user_name = this.user_name,
         numero = this.numero,
-        reste = this.reste
+        reste = this.reste,
+        remise = this.remise,
+        remise_pct = this.remise_pct
     )
     /**
      * The one place a tournée row becomes a Tournee. The callers supply the counters, and the sales
@@ -1329,6 +1332,22 @@ class ProductRepository(
         if (!(montantPaye >= 0)) refuse(R.string.error_paid_negative)
     }
 
+    /**
+     * [typed] taken off lines adding up to [gross], or a refusal naming the rule it breaks (docs/remise_plan.md §5): the
+     * form says the same on its field; this is the check nothing gets past.
+     */
+    private suspend fun requireRemise(typed: Remise.Typed, gross: Double): Remise.Applied {
+        val maximum = db.businessSettingsDao().remiseMaxPct()
+        when (Remise.problem(typed, gross, maximum)) {
+            Remise.Problem.NEGATIVE -> refuse(R.string.error_remise_negative)
+            Remise.Problem.PERCENT_OVER_100 -> refuse(R.string.error_remise_percent_over_100, percentText("100"))
+            Remise.Problem.OVER_TOTAL -> refuse(R.string.error_remise_over_total)
+            Remise.Problem.OVER_MAXIMUM -> refuse(R.string.error_remise_over_maximum, percentText(Remise.percentFigure(maximum ?: 0.0)))
+            null -> Unit
+        }
+        return Remise.apply(typed, gross)
+    }
+
     private fun requirePayment(amount: Double) {
         if (!(amount > 0)) refuse(R.string.error_amount_positive)
     }
@@ -1338,12 +1357,16 @@ class ProductRepository(
         items: List<Map<String, Any?>>, note: String?, montantPaye: Double,
         userName: String? = null,
         draftId: Int? = null,
-        tourneeDraftId: Int? = null
+        tourneeDraftId: Int? = null,
+        /** The remise on the whole sale, as typed (docs/remise_plan.md): taken off the lines' total, which then is the net. */
+        remise: Remise.Typed = Remise.Typed.NONE,
     ): Map<String, Any> {
         depotGuard.guard(productIdsOf(items)) {
-            val total = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
+            val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
             val now = java.time.Instant.now().toString()
-            requireDocumentAmounts(items, "unit_price", montantPaye, total)
+            requireDocumentAmounts(items, "unit_price", montantPaye, gross)
+            val applied = requireRemise(remise, gross)
+            val total = Remise.net(gross, applied)
 
             // ── تحقق مسبق: فقط للبيع من الشاحنة (Tournée). A dépôt sale goes below zero only when
             // negative stock is allowed; the guard around this refuses it otherwise. ──
@@ -1359,7 +1382,8 @@ class ProductRepository(
                     total = total, montant_paye = Amount.normalize(montantPaye), status = "pending",
                     note = note, created_at = now, client_name = clientName,
                     client_image_uri = clientImageUri,  // ← جديد
-                    user_name = userName
+                    user_name = userName,
+                    remise = applied.amount, remise_pct = applied.percent
                 )
             ).toInt()
 
@@ -1418,7 +1442,12 @@ class ProductRepository(
         id: Int, clientId: Int, items: List<Map<String, Any?>>,
         note: String?, montantPaye: Double,
         userName: String? = null,
-        draftId: Int? = null
+        draftId: Int? = null,
+        /**
+         * The remise as typed on the edited sale (docs/remise_plan.md): a percentage is taken of the new lines' total, an
+         * amount in DA stays as typed. [Remise.Typed.NONE] takes it off.
+         */
+        remise: Remise.Typed = Remise.Typed.NONE,
     ): Map<String, Any> {
         // Only the new lines can lower the dépôt: a product taken off the sale gets its stock back.
         depotGuard.guard(productIdsOf(items)) {
@@ -1427,6 +1456,10 @@ class ProductRepository(
             // A sale stays its client's: the edit never writes client_id, and another client's balance would be the one
             // recomputed while the real one stayed stale (FIN-06)
             if (existing.client_id != clientId) refuse(R.string.error_vente_client_changed)
+            val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
+            requireDocumentAmounts(items, "unit_price", montantPaye, gross)
+            val applied = requireRemise(remise, gross)
+            val total = Remise.net(gross, applied)
 
             // عكس تأثير العناصر القديمة على المخزون — removing the sale's movements puts their
             // quantities back, so the camion check below sees the stock as it was before this sale.
@@ -1442,8 +1475,6 @@ class ProductRepository(
             val clientName = clientDao.getClientById(clientId)?.name ?: "Client inconnu"
             val movementEntities = mutableListOf<StockMovementEntity>()
 
-            val total = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
-            requireDocumentAmounts(items, "unit_price", montantPaye, total)
             val itemEntities = items.map { map ->
                 val productId = (map["product_id"] as Number).toInt()
                 val quantity = map.lineQuantity()
@@ -1481,7 +1512,7 @@ class ProductRepository(
             }
             db.venteDao().insertItems(itemEntities)
             db.stockMovementDao().insertAll(movementEntities)
-            db.venteDao().updateVenteFields(id, note, Amount.normalize(montantPaye), total, userName)
+            db.venteDao().updateVenteFields(id, note, Amount.normalize(montantPaye), total, userName, applied.amount, applied.percent)
             clientDao.recomputeBalance(clientId)
             draftId?.let { db.venteDraftDao().deleteById(it) }
         }

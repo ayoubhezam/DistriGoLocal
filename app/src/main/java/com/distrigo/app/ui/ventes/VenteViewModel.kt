@@ -4,6 +4,7 @@ import com.distrigo.app.data.local.paging.PriceColumn
 import com.distrigo.app.ui.purchases.toListQuery
 import com.distrigo.app.ui.common.ProductPicker
 import com.distrigo.app.data.model.DraftBaseState
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.Vente
 import com.distrigo.app.data.model.VenteDraft
 import com.distrigo.app.data.repository.ProductRepository
@@ -146,12 +147,17 @@ class VenteViewModel @Inject constructor(
         draftId     : Int? = null,
         /** A `tournee_vente_drafts` row to delete inside the sale's own transaction. */
         tourneeDraftId : Int? = null,
+        /** The remise on the whole sale, as typed (docs/remise_plan.md). No default: each form says what it holds. */
+        remise      : Remise.Typed,
         onSuccess   : () -> Unit,
         onError     : (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
-                repository.createVente(clientId, tourneeId, source, items, note, montantPaye, userName, draftId, tourneeDraftId)
+                repository.createVente(
+                    clientId, tourneeId, source, items, note, montantPaye, userName, draftId, tourneeDraftId,
+                    remise = remise,
+                )
                 onSuccess()
             } catch (e: Exception) {
                 onError(extractErrorMessage(e))
@@ -171,12 +177,14 @@ class VenteViewModel @Inject constructor(
         montantPaye : Double,
         userName    : String? = null,
         draftId     : Int? = null,
+        /** The remise as the edit form holds it (docs/remise_plan.md). No default: each form says what it holds. */
+        remise      : Remise.Typed,
         onSuccess   : () -> Unit,
         onError     : (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
-                repository.updateVente(id, clientId, items, note, montantPaye, userName, draftId)
+                repository.updateVente(id, clientId, items, note, montantPaye, userName, draftId, remise = remise)
                 loadVenteDetail(id)
                 onSuccess()
             } catch (e: Exception) {

@@ -33,4 +33,9 @@
     <string name="error_camion_stock_negative">مخزون الشاحنة غير كافٍ لـ« \u2068%1$s\u2069 »: ستتركه العملية عند \u2068%2$s\u2069.</string>
     <string name="error_vente_client_changed">لا يمكن تغيير زبون عملية البيع.</string>
     <string name="error_bon_received_edit">لا يمكن تعديل وصل مستلَم: أعد فتحه أولًا.</string>
+    <!-- Remise on a whole bon (docs/remise_plan.md). %1$s: a percentage already written, « 10% ». -->
+    <string name="error_remise_negative">لا يمكن أن يكون التخفيض سالبًا.</string>
+    <string name="error_remise_percent_over_100">لا يمكن أن يتجاوز التخفيض ⁨%1$s⁩.</string>
+    <string name="error_remise_over_total">التخفيض أكبر من مجموع الأسطر.</string>
+    <string name="error_remise_over_maximum">التخفيض يتجاوز الحد الأقصى المسموح به (⁨%1$s⁩).</string>
 </resources>

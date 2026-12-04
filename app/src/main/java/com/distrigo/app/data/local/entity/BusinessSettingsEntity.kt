@@ -62,6 +62,13 @@ data class BusinessSettingsEntity(
     // Last, after money_format, for the same reason: MIGRATION_65_66 appends it.
     @ColumnInfo(defaultValue = "'cmup'")
     val cost_method: String = com.distrigo.app.data.model.CostMethod.DEFAULT.key,
+    /**
+     * The largest remise a bon may carry, as a percentage of its lines' total (docs/remise_plan.md, v71); null for no
+     * maximum. Holds for everyone for now; reps will have their own switch with roles.
+     */
+    //
+    // Last, after cost_method, for the same reason: MIGRATION_70_71 appends it.
+    val remise_max_pct: Double? = null,
 ) {
     companion object {
         const val ROW_ID = 1

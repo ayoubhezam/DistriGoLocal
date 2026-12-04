@@ -917,6 +917,38 @@ class MigrationTest {
         sql.close()
     }
 
+    @Test
+    fun migration70To71AddsTheRemiseAndChangesNoFigure() {
+        helper.createDatabase(TEST_DB, 70).apply {
+            val now = "2026-12-04T09:30:00Z"
+            execSQL("INSERT INTO clients (id, name, balance, customer_type) VALUES (1, 'Épicerie El Amel', 600.0, 'retail')")
+            execSQL(
+                "INSERT INTO ventes (id, client_id, source, total, montant_paye, status, created_at) " +
+                    "VALUES (1, 1, 'depot', 1000.0, 400.0, 'delivered', '$now')"
+            )
+            execSQL(
+                "INSERT INTO vente_drafts (client_id, items_json, note, montant_paye, user_name, item_count, total, last_step, created_at, updated_at) " +
+                    "VALUES (1, '[]', '', '200', 'Ayoub', 0, 0.0, 'products', '$now', '$now')"
+            )
+            execSQL("INSERT INTO tournees (id, status, nom, created_at) VALUES (1, 'ouverte', 'Adrar', '$now')")
+            execSQL(
+                "INSERT INTO tournee_vente_drafts (tournee_id, client_id, items_json, note, montant_paye, user_name, item_count, total, last_step, created_at, updated_at) " +
+                    "VALUES (1, 1, '[]', '', '', '', 0, 0.0, 'products', '$now', '$now')"
+            )
+            execSQL("INSERT INTO business_settings (id, business_name) VALUES (1, 'Dépôt Hezam')")
+            close()
+        }
+        val sql = helper.runMigrationsAndValidate(TEST_DB, 71, true, MIGRATION_70_71)
+        // The sale keeps its total and payment, with no remise
+        assertEquals("1000.0|400.0|0.0|null", sql.text("SELECT total || '|' || montant_paye || '|' || remise || '|' || IFNULL(remise_pct, 'null') FROM ventes WHERE id = 1"))
+        // Both drafts: nothing typed
+        assertEquals(listOf("|0"), sql.texts("SELECT remise_input || '|' || remise_is_pct FROM vente_drafts"))
+        assertEquals(listOf("|0"), sql.texts("SELECT remise_input || '|' || remise_is_pct FROM tournee_vente_drafts"))
+        // No maximum until the business sets one
+        assertEquals("null", sql.text("SELECT IFNULL(remise_max_pct, 'null') FROM business_settings WHERE id = 1"))
+        sql.close()
+    }
+
     private fun SupportSQLiteDatabase.insertLedgerAtVersion33() {
         val now = "2026-09-01T09:30:00Z"
         execSQL(

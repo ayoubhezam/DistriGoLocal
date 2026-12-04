@@ -1,5 +1,6 @@
 package com.distrigo.app.ui.navigation
 
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.ui.common.ScrollToTopBox
 import com.distrigo.app.ui.common.ScrollTopClearance
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -719,6 +720,8 @@ fun NavGraphBuilder.venteFormGraph(
                             id = venteId!!, clientId = formClient!!.id, items = items,
                             note = note.trim().ifEmpty { null }, montantPaye = paidAmount,
                             draftId = session.draftId,
+                            // The form has no remise field yet (docs/remise_plan.md, R2)
+                            remise = Remise.Typed.NONE,
                             onSuccess = {
                                 session.onCommitted()
                                 clientViewModel.loadTransactions(formClient!!.id)
@@ -732,6 +735,8 @@ fun NavGraphBuilder.venteFormGraph(
                             clientId = formClient!!.id, tourneeId = null, source = "depot", items = items,
                             note = note.trim().ifEmpty { null }, montantPaye = paidAmount,
                             draftId = session.draftId,
+                            // The form has no remise field yet (docs/remise_plan.md, R2)
+                            remise = Remise.Typed.NONE,
                             onSuccess = {
                                 session.onCommitted()
                                 clientViewModel.loadTransactions(formClient!!.id)

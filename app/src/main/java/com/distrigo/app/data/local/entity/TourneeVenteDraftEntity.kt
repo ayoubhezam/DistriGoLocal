@@ -1,5 +1,6 @@
 package com.distrigo.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -54,5 +55,13 @@ data class TourneeVenteDraftEntity(
     /** See [PurchaseDraftEntity.last_step]. Written, never read for navigation. */
     val last_step  : String,
     val created_at : String,
-    val updated_at : String     // drives "il y a 12 min", and orders the list
+    val updated_at : String,    // drives "il y a 12 min", and orders the list
+
+    // ── remise (v71, docs/remise_plan.md) — last: MIGRATION_70_71 appends them ──
+    /** The remise as typed, raw like [montant_paye]; empty for none. */
+    @ColumnInfo(defaultValue = "''")
+    val remise_input: String = "",
+    /** [remise_input] is a percentage rather than DA. */
+    @ColumnInfo(defaultValue = "0")
+    val remise_is_pct: Boolean = false
 )

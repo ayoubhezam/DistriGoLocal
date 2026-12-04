@@ -55,4 +55,8 @@ interface BusinessSettingsDao {
 
     @Query("SELECT cost_method FROM business_settings WHERE id = 1")
     fun observeCostMethod(): Flow<String?>
+
+    /** The largest remise allowed, in % of a bon's lines; null for none, or when the row does not exist yet. */
+    @Query("SELECT remise_max_pct FROM business_settings WHERE id = 1")
+    suspend fun remiseMaxPct(): Double?
 }
