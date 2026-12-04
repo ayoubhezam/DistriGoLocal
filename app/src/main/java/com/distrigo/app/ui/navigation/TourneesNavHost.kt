@@ -21,7 +21,11 @@ import com.distrigo.app.ui.ventes.VenteViewModel
 @Composable
 fun TourneesNavHost(
     onFullScreenChange: (Boolean) -> Unit = {},
-    onNavigateToChargement: () -> Unit = {},
+    /**
+     * « Aller au chargement », on a tournée whose truck is empty. No default: each copy of the section must say where
+     * it goes. The Dashboard's drill-down copy had none, so the button did nothing there (2026-12-04).
+     */
+    onNavigateToChargement: () -> Unit,
     onBack            : (() -> Unit)? = null,
     /** Opens the section on that tournée — a drill-down from the Dashboard's « Tournée du jour ». */
     openTourneeId     : Int? = null,

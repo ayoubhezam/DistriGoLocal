@@ -679,8 +679,9 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(Screen.DrillTournee.route, arguments = drillId) { entry ->
                                 com.distrigo.app.ui.navigation.TourneesNavHost(
-                                    openTourneeId = entry.arguments!!.getInt(DRILL_ID),
-                                    onBack        = { navController.popBackStack() }
+                                    openTourneeId          = entry.arguments!!.getInt(DRILL_ID),
+                                    onNavigateToChargement = { navController.navigate(Screen.PlusStockCamion.route) },
+                                    onBack                 = { navController.popBackStack() }
                                 )
                             }
                             composable(Screen.DrillSecteur.route, arguments = drillId) { entry ->

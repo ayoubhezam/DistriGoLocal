@@ -238,7 +238,8 @@ fun TourneeDetailScreen(
     onCreateVente           : (Int?, String?) -> Unit = { _, _ -> },
     onOpenVente             : (Vente) -> Unit = {},
     onOpenBrouillons        : () -> Unit = {},
-    onNavigateToChargement  : () -> Unit = {},
+    /** « Aller au chargement », on an empty truck. No default, as in TourneesNavHost: a caller that forgot it left a dead button. */
+    onNavigateToChargement  : () -> Unit,
     /** « Carte de la tournée ». */
     onOpenMap               : () -> Unit = {}
 ) {

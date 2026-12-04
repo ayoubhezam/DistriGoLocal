@@ -143,7 +143,9 @@ fun ProduitsNavHost(
                     onPriceHistory  = { navController.navigate(Screen.ProduitsPriceHistory.createRoute(productId)) }
                 )
             } else if (lookup == ProductLookup.Gone) {
-                LeaveWhenGone(navController, entry)
+                // Opened from a report (DrillTarget.Produit), the detail has nothing under it: deleting the product
+                // there left a blank page until Back, as no exit was given (2026-12-04)
+                LeaveWhenGone(navController, entry, exit = exit)
             }
         }
 
