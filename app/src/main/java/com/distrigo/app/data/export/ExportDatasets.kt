@@ -1,6 +1,7 @@
 package com.distrigo.app.data.export
 
 import android.database.Cursor
+import com.distrigo.app.data.model.Amount
 import com.distrigo.app.data.model.NUMBER_LABEL_SQL
 import com.distrigo.app.data.time.BusinessDates
 import java.time.LocalDate
@@ -62,7 +63,8 @@ enum class ExportDataset(val fileName: String, val label: String, val byPeriod: 
             LIGNES_VENTE ->
                 // The number is read in a subquery over ventes alone, where NUMBER_LABEL_SQL's columns are unambiguous.
                 "SELECT (SELECT $NUMBER_LABEL_SQL FROM ventes WHERE ventes.id = i.vente_id) AS numero_label, " +
-                    "v.created_at AS vente_created_at, v.client_name AS client_name, i.* FROM vente_items i JOIN ventes v ON v.id = i.vente_id " +
+                    "v.created_at AS vente_created_at, v.client_name AS client_name, v.total AS vente_total, v.remise AS vente_remise, " +
+                    "i.* FROM vente_items i JOIN ventes v ON v.id = i.vente_id " +
                     "WHERE 1" + instantsIn("v.created_at") + " ORDER BY v.created_at, v.id, i.id"
             ACHATS -> {
                 // A bon is dated by the instant it was created, or by its calendar date when it has none.
@@ -106,6 +108,11 @@ enum class ExportDataset(val fileName: String, val label: String, val byPeriod: 
                 text("Client", "client_name"),
                 label("Origine", "source", LOCATIONS),
                 label("Statut", "status", mapOf("pending" to "En attente", "delivered" to "Livré")),
+                // The remise (docs/remise_plan.md): the lines' total, what it took off and its % when typed as one, before
+                // « Total », which stays what is to be paid
+                ExportColumn("Total brut (DA)") { row -> ExportCell.Number(row.double("total")?.let { Amount.documentTotal(listOf(it, row.double("remise") ?: 0.0)) }) },
+                amount("Remise (DA)", "remise"),
+                ExportColumn("Remise (%)") { ExportCell.Number(it.double("remise_pct"), decimals = 2, trimZeros = true) },
                 amount("Total (DA)", "total"),
                 amount("Payé (DA)", "montant_paye"),
                 ExportColumn("Reste (DA)") { ExportCell.Number(remaining(it.double("total"), it.double("montant_paye"))) },
@@ -120,6 +127,10 @@ enum class ExportDataset(val fileName: String, val label: String, val byPeriod: 
                 quantity("Quantité", "quantity"),
                 amount("Prix unitaire (DA)", "unit_price"),
                 amount("Total (DA)", "total_price"),
+                // What the line was really sold for after its sale's remise: its share in proportion, to the centime
+                // (D6). The rows come one at a time, so the centimes are not balanced across a sale's lines as a
+                // return's refund is (Remise.spread); they may differ from the sale's net by a centime.
+                ExportColumn("Net (DA)") { row -> ExportCell.Number(lineNet(row.double("total_price"), row.double("vente_total"), row.double("vente_remise"))) },
             )
             ACHATS -> listOf(
                 text("N°", "numero_label"),
@@ -226,5 +237,12 @@ enum class ExportDataset(val fileName: String, val label: String, val byPeriod: 
             ExportColumn<ExportRow>(header) { row -> ExportCell.Text(row.text(column)?.let { labels[it] ?: it }) }
 
         fun remaining(total: Double?, paid: Double?): Double? = total?.let { it - (paid ?: 0.0) }
+
+        /** A line's [lineTotal] after its sale's remise: its share of the sale's net [saleNet], to the centime. */
+        fun lineNet(lineTotal: Double?, saleNet: Double?, remise: Double?): Double? {
+            if (lineTotal == null || remise == null || remise <= 0 || saleNet == null) return lineTotal
+            val gross = saleNet + remise
+            return if (gross <= 0) lineTotal else Amount.normalize(lineTotal * saleNet / gross)
+        }
     }
 }

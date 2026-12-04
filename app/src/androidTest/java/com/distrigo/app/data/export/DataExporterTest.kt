@@ -109,19 +109,38 @@ class DataExporterTest {
     @Test
     fun ventesAreTheLocalDaysSalesWithTheirNumbersAndLabels() {
         val rows = export(ExportDataset.VENTES)
-        assertEquals(listOf("N°", "Date", "Client", "Origine", "Statut", "Total (DA)", "Payé (DA)", "Reste (DA)", "Note"), rows[0])
-        assertEquals(listOf("V-6DED-000001", "17/09/2026 00:30", "Épicerie El Amel", "Dépôt", "En attente", "3450,00", "1000,00", "2450,00", ""), rows[1])
+        assertEquals(
+            listOf("N°", "Date", "Client", "Origine", "Statut", "Total brut (DA)", "Remise (DA)", "Remise (%)", "Total (DA)", "Payé (DA)", "Reste (DA)", "Note"),
+            rows[0]
+        )
+        assertEquals(listOf("V-6DED-000001", "17/09/2026 00:30", "Épicerie El Amel", "Dépôt", "En attente", "3450,00", "0,00", "", "3450,00", "1000,00", "2450,00", ""), rows[1])
         assertEquals(listOf("#26", "17/09/2026 13:00"), rows[2].take(2))
-        assertEquals(listOf("V-6DED-000002", "17/09/2026 23:30", "'=HYPERLINK(\"http://x\")", "Camion", "Livré", "800,00", "800,00", "0,00", "Livré; payé"), rows[3])
+        assertEquals(listOf("V-6DED-000002", "17/09/2026 23:30", "'=HYPERLINK(\"http://x\")", "Camion", "Livré", "800,00", "0,00", "", "800,00", "800,00", "0,00", "Livré; payé"), rows[3])
         assertEquals("00:10 on the 18th is not in the 17th", 4, rows.size)
     }
 
     @Test
     fun saleLinesFollowTheirSalesDate() {
         val rows = export(ExportDataset.LIGNES_VENTE)
-        assertEquals(listOf("N° vente", "Date", "Client", "Produit", "Unité", "Quantité", "Prix unitaire (DA)", "Total (DA)"), rows[0])
-        assertEquals(listOf("V-6DED-000001", "17/09/2026 00:30", "Épicerie El Amel", "Lait Candia 1L", "pièce", "12,5", "120,00", "1500,00"), rows[1])
+        assertEquals(listOf("N° vente", "Date", "Client", "Produit", "Unité", "Quantité", "Prix unitaire (DA)", "Total (DA)", "Net (DA)"), rows[0])
+        assertEquals(listOf("V-6DED-000001", "17/09/2026 00:30", "Épicerie El Amel", "Lait Candia 1L", "pièce", "12,5", "120,00", "1500,00", "1500,00"), rows[1])
         assertEquals("the line of the sale on the 18th is left out", 2, rows.size)
+    }
+
+    /** A sale with a remise (docs/remise_plan.md, D6): its gross, its remise and its % beside what is due; each line's net. */
+    @Test
+    fun aSaleWithARemiseGivesItsGrossItsRemiseAndEachLinesNet() {
+        // 10 × 110 + 2 × 750 = 2 600, 10 % off: 2 340 to pay
+        insert("INSERT INTO ventes (id, client_id, client_name, source, total, montant_paye, status, created_at, remise, remise_pct, uuid) VALUES (14, 1, 'Épicerie El Amel', 'depot', 2340, 0, 'pending', '2026-09-20T09:00:00Z', 260, 10, ?)", uuid())
+        insert("INSERT INTO vente_items (vente_id, product_id, product_name, unit_type, quantity, unit_price, total_price, uuid) VALUES (14, 1, 'Lait Candia 1L', 'carton', 10, 110, 1100, ?)", uuid())
+        insert("INSERT INTO vente_items (vente_id, product_id, product_name, unit_type, quantity, unit_price, total_price, uuid) VALUES (14, 1, 'Huile Elio 5L', 'carton', 2, 750, 1500, ?)", uuid())
+        val day = ExportPeriod(LocalDate.of(2026, 9, 20), LocalDate.of(2026, 9, 20))
+
+        val sale = export(ExportDataset.VENTES, day)
+        assertEquals(listOf("2600,00", "260,00", "10", "2340,00", "0,00", "2340,00"), sale[1].subList(5, 11))
+        val lines = export(ExportDataset.LIGNES_VENTE, day)
+        assertEquals(listOf("1100,00", "990,00"), lines[1].takeLast(2))
+        assertEquals(listOf("1500,00", "1350,00"), lines[2].takeLast(2))
     }
 
     @Test

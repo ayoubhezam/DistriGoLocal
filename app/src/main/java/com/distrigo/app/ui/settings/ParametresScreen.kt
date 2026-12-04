@@ -15,6 +15,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalOffer
+import com.distrigo.app.ui.common.fieldTouchBounds
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MonetizationOn
 import androidx.compose.material.icons.outlined.Notifications
@@ -104,6 +106,8 @@ fun ParametresScreen(
                 NegativeStockRow()
                 SettingsDivider()
                 CostMethodRow()
+                SettingsDivider()
+                RemiseMaxRow()
             }
 
             SettingsSection(stringResource(R.string.settings_section_preferences)) {
@@ -259,6 +263,68 @@ private fun CostMethodRow(viewModel: CostMethodSettingsViewModel = hiltViewModel
                 }
             },
             confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.common_action_close)) } },
+            containerColor    = DsColors.Surface,
+            titleContentColor = DsColors.TextPrimary,
+            textContentColor  = DsColors.TextSecondary
+        )
+    }
+}
+
+/**
+ * « Remise maximale » (docs/remise_plan.md, D4): the largest remise a sale may carry, in % of its lines, or no limit.
+ * The sale forms say so on the remise field and the repository refuses past it; a sale already saved keeps its remise.
+ * For everyone for now: reps will have their own switch with roles.
+ */
+@Composable
+private fun RemiseMaxRow(viewModel: RemiseSettingsViewModel = hiltViewModel()) {
+    val current by viewModel.maximum.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf(false) }
+
+    SettingsRow(
+        icon     = Icons.Outlined.LocalOffer,
+        tint     = DsColors.AccentTeal,
+        title    = stringResource(R.string.settings_remise_max),
+        subtitle = current?.let { max ->
+            max.percent?.let { stringResource(R.string.settings_remise_max_value, com.distrigo.app.core.format.percentText(com.distrigo.app.data.model.Remise.percentFigure(it))) }
+                ?: stringResource(R.string.settings_remise_max_none)
+        } ?: "",
+        onClick  = { if (current != null) editing = true },
+    )
+
+    val shown = current
+    if (editing && shown != null) {
+        var text by remember { mutableStateOf(shown.percent?.let(com.distrigo.app.data.model.Amount::inputText).orEmpty()) }
+        // Blank is « Sans limite »; otherwise a percentage from 0 (no remise at all) to 100
+        val typed = com.distrigo.app.data.model.Amount.parse(text)
+        val valid = text.isBlank() || (typed != null && typed <= 100.0)
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.settings_remise_max)) },
+            text  = {
+                Column {
+                    Text(stringResource(R.string.settings_remise_max_body), fontSize = DsTextSize.caption, color = DsColors.TextSecondary)
+                    Spacer(Modifier.height(DsSpacing.sm))
+                    androidx.compose.material3.OutlinedTextField(
+                        value           = text,
+                        onValueChange   = { text = com.distrigo.app.data.model.Amount.sanitizeInput(it) },
+                        label           = { Text(stringResource(R.string.settings_remise_max_field)) },
+                        placeholder     = { Text(stringResource(R.string.settings_remise_max_none)) },
+                        singleLine      = true,
+                        isError         = !valid,
+                        supportingText  = if (!valid) { { Text(stringResource(R.string.settings_remise_max_invalid)) } } else null,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        modifier        = Modifier.fillMaxWidth().fieldTouchBounds(),
+                        colors          = com.distrigo.app.ui.designsystem.dsTextFieldColors(unfocusedBorderColor = DsColors.Border, focusedBorderColor = DsColors.Primary)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = {
+                    viewModel.set(if (text.isBlank()) null else typed)
+                    editing = false
+                }) { Text(stringResource(R.string.common_action_save)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.common_action_cancel)) } },
             containerColor    = DsColors.Surface,
             titleContentColor = DsColors.TextPrimary,
             textContentColor  = DsColors.TextSecondary

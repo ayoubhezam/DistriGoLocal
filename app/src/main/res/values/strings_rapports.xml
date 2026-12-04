@@ -37,6 +37,13 @@
     <string name="rapports_info_gross_margin">Marge brute = Chiffre d\'affaires − Coût des ventes</string>
     <string name="rapports_margin_rate">Taux de marge</string>
     <string name="rapports_info_margin_rate">Taux de marge = Marge brute ÷ Coût des ventes × 100</string>
+    <string name="rapports_remises">Remises accordées</string>
+    <string name="rapports_info_remises">Remises accordées = ce que les remises ont retiré des ventes de la période.\nLe chiffre d\'affaires et la marge sont déjà comptés après les remises.</string>
+    <plurals name="rapports_remises_sales_n">
+        <item quantity="one">%d vente</item>
+        <item quantity="other">%d ventes</item>
+        <item quantity="many">%d ventes</item>
+    </plurals>
     <string name="rapports_depot_camion">Dépôt et camion</string>
     <string name="rapports_info_depot_camion">Part = Ventes du dépôt (ou du camion) ÷ Chiffre d\'affaires × 100\nAvec « Tout » seulement.</string>
     <string name="rapports_best">Meilleur · %1$s</string>

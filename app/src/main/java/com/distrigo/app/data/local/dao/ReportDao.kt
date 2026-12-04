@@ -29,6 +29,9 @@ data class SalesHour(val hour: String, val source: String, val count: Int, val t
 /** A period's client returns, counted and summed at their selling prices. */
 data class ReturnTotals(val count: Int, val total: Double)
 
+/** What the remises took off a period's sales: how many sales had one, and how much in all (docs/remise_plan.md). */
+data class RemiseTotals(val count: Int, val total: Double)
+
 // ── Créances et dettes ──
 
 /** What a side is owed, or owes, today: how many parties carry a balance above zero, and its sum. */
@@ -283,13 +286,17 @@ interface ReportDao {
      * Each product sold between [start] and [end], from [source] or both: its quantity, what its lines
      * sold for and what they had cost — each at the purchase price it was sold at. Named, grouped and
      * pictured as the product is today; a product gone for good keeps the name its lines carry.
+     *
+     * What a line sold for is after its sale's remise, the line's share in proportion (docs/remise_plan.md): the
+     * products add up to the sales, and their margin is the one the sale really made.
      */
     @Query(
         """
         SELECT i.product_id AS product_id, COALESCE(p.name, MAX(i.product_name)) AS name,
                COALESCE(p.unit_type, MAX(i.unit_type)) AS unit, p.image_uri AS image_uri,
                p.category_name AS category, p.marque_name AS brand, p.supplier_name AS supplier,
-               SUM(i.quantity) AS quantity, COALESCE(SUM(i.total_price), 0) AS total,
+               SUM(i.quantity) AS quantity,
+               COALESCE(SUM(CASE WHEN v.remise > 0 THEN i.total_price * v.total / (v.total + v.remise) ELSE i.total_price END), 0) AS total,
                COALESCE(SUM(i.quantity * i.purchase_price_snapshot), 0) AS cost
         FROM vente_items i
         JOIN ventes v ON v.id = i.vente_id
@@ -374,6 +381,15 @@ interface ReportDao {
         """
     )
     suspend fun salesByHour(start: String, end: String, source: String?): List<SalesHour>
+
+    /** The remises of the sales made between [start] and [end], from [source] or both (« Remises accordées »). */
+    @Query(
+        """
+        SELECT COUNT(*) AS count, COALESCE(SUM(remise), 0) AS total FROM ventes
+        WHERE created_at >= :start AND created_at < :end AND (:source IS NULL OR source = :source) AND remise > 0
+        """
+    )
+    suspend fun salesRemises(start: String, end: String, source: String?): RemiseTotals
 
     /** Returns carry a calendar date, local, so they are selected by day: [firstDay] to [lastDay], both included. */
     @Query(

@@ -14,6 +14,7 @@ import com.distrigo.app.data.model.RetourPreview
 import com.distrigo.app.data.model.StockEffect
 import com.distrigo.app.data.model.Amount
 import com.distrigo.app.data.model.Quantity
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.numberLabel
 import com.distrigo.app.R
 
@@ -107,7 +108,8 @@ class RetourClientRepository(
      *
      * Each item names a line of that sale (`vente_item_id`) with a `quantity` and a `motif` (a caller giving none takes
      * [motif]). A returned line is valued at its sale line's price and keeps that line's cost, so the client is credited
-     * what they paid and the Résultat takes back what the goods cost. Of each sale line, no more may come back than
+     * what they paid and the Résultat takes back what the goods cost. A sale with a remise refunds what the line was
+     * really sold for — its total less its share of the remise — in proportion (docs/remise_plan.md, Remise.refund). Of each sale line, no more may come back than
      * was sold less what earlier returns took back from it. The goods come back to [emplacement] — "depot" or
      * "camion", the sale's source unless the user changed it — and a line returned as a perte goes out of it again.
      * The whole write goes through the dépôt guard, as every write that moves stock does.
@@ -158,7 +160,23 @@ class RetourClientRepository(
             }
             // The return's own motif: its lines' when they share one, none when they differ.
             val documentMotif = lines.map { it.motif }.distinct().singleOrNull()
-            val total = Amount.documentTotal(lines.map { Amount.lineTotal(it.quantity, it.sale.unit_price) })
+            // What each line refunds: its price, or, the sale having a remise, its net share in proportion, counted on
+            // what came back before (one sale line split across motifs counts its own earlier parts too)
+            val nets = if (vente.remise > 0) {
+                val ordered = saleLines.values.sortedBy { it.vente_item_id }
+                ordered.map { it.vente_item_id }.zip(Remise.lineNets(ordered.map { it.line_total }, vente.remise)).toMap()
+            } else emptyMap()
+            val returnedSoFar = mutableMapOf<Int, Double>()
+            val refunds = lines.map { line ->
+                val net = nets[line.sale.vente_item_id]
+                if (net == null) Amount.lineTotal(line.quantity, line.sale.unit_price)
+                else {
+                    val before = returnedSoFar[line.sale.vente_item_id] ?: line.sale.returned
+                    returnedSoFar[line.sale.vente_item_id] = before + line.quantity
+                    Remise.refund(net, line.sale.sold, before, line.quantity)
+                }
+            }
+            val total = Amount.documentTotal(refunds)
 
             val retourId = retourDao.insertRetour(
                 RetourClientEntity(
@@ -167,11 +185,12 @@ class RetourClientRepository(
                 )
             ).toInt()
 
-            val itemEntities = lines.map { line ->
+            val itemEntities = lines.mapIndexed { index, line ->
                 val product    = line.product
                 val definition = RetourClientMotifs.resolve(line.motif)
-                val unitPrice  = line.sale.unit_price
-                val totalPrice = Amount.lineTotal(line.quantity, unitPrice)
+                val totalPrice = refunds[index]
+                // Its price, or with a remise what each unit refunds
+                val unitPrice  = if (nets.isEmpty()) line.sale.unit_price else totalPrice / line.quantity
 
                 // The movement is the stock change, into [emplacement]. NONE still comes in — the physical item
                 // really did come back — and the linked Perte below takes it out again, giving a full paper trail

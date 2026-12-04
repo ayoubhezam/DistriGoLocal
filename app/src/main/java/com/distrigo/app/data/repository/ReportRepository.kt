@@ -49,6 +49,8 @@ data class SalesReport(
     val estimatedCost: Double,
     val returns: ReturnFigures?,
     val days: List<SalesDay>,
+    /** What the remises took off these sales: the totals above are already after them (docs/remise_plan.md). */
+    val remises: RemiseFigures = RemiseFigures.NONE,
 ) {
     val all: SalesFigures get() = depot + camion
     val grossMargin: Double get() = all.total - cost
@@ -63,6 +65,13 @@ data class SalesReport(
 }
 
 data class ReturnFigures(val count: Int, val total: Double)
+
+/** « Remises accordées »: how many sales had a remise, and how much they took off in all. */
+data class RemiseFigures(val count: Int, val total: Double) {
+    companion object {
+        val NONE = RemiseFigures(0, 0.0)
+    }
+}
 
 /**
  * Reads the Rapports figures: SQL aggregates from ReportDao, put together for one ReportFilter.
@@ -104,6 +113,7 @@ class ReportRepository(
             estimatedCost = cost.estimated,
             returns = returns,
             days = foldIntoDays(dao.salesByHour(range.start, range.end, range.source), range, zone),
+            remises = dao.salesRemises(range.start, range.end, range.source).let { RemiseFigures(it.count, it.total) },
         )
     }
 

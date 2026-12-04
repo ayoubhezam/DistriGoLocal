@@ -85,7 +85,7 @@ interface RetourClientDao {
     /** Every line of a sale, with what was already returned of it (FIN-02: the cap is sold less returned, per line). */
     @Query("""
         SELECT vi.id AS vente_item_id, vi.vente_id AS vente_id, vi.product_id AS product_id, vi.quantity AS sold,
-               vi.unit_price AS unit_price, vi.purchase_price_snapshot AS purchase_price_snapshot,
+               vi.unit_price AS unit_price, vi.purchase_price_snapshot AS purchase_price_snapshot, vi.total_price AS line_total,
                COALESCE((SELECT SUM(ri.quantity) FROM retour_client_items ri WHERE ri.vente_item_id = vi.id), 0) AS returned
         FROM vente_items vi
         WHERE vi.vente_id = :venteId
@@ -117,6 +117,8 @@ data class SaleLineReturned(
     val unit_price: Double,
     val purchase_price_snapshot: Double,
     val returned: Double,
+    /** The line's total as sold, before the sale's remise (docs/remise_plan.md). */
+    val line_total: Double = 0.0,
 ) {
     /** What may still come back of this line. */
     val left: Double get() = com.distrigo.app.data.model.Quantity.normalize(sold - returned)

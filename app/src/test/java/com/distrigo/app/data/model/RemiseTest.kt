@@ -124,6 +124,35 @@ class RemiseTest {
         assertEquals(listOf(120.0), Remise.spread(listOf(1_200.0), 120.0))
     }
 
+    // ── A return from a discounted sale (R4) ──
+
+    @Test
+    fun eachLineIsWorthItsTotalLessItsShare() {
+        // 2 600 of lines, 260 off: 1 100 → 990, 1 500 → 1 350
+        assertEquals(listOf(990.0, 1_350.0), Remise.lineNets(listOf(1_100.0, 1_500.0), 260.0))
+        assertEquals(listOf(1_100.0, 1_500.0), Remise.lineNets(listOf(1_100.0, 1_500.0), 0.0))
+    }
+
+    @Test
+    fun aReturnRefundsTheNetInProportion() {
+        // 10 sold for 990 net: 4 back is 396
+        assertEquals(396.0, Remise.refund(990.0, 10.0, 0.0, 4.0), 0.0)
+        // Then the 6 left: 594, the whole net between the two
+        assertEquals(594.0, Remise.refund(990.0, 10.0, 4.0, 6.0), 0.0)
+    }
+
+    @Test
+    fun returnedPieceByPieceTheRefundsAddUpToTheNet() {
+        // 100 net over 3 pieces: 33,33 + 33,34 + 33,33, never 99,99 or 100,02
+        val refunds = (0 until 3).map { Remise.refund(100.0, 3.0, it.toDouble(), 1.0) }
+        assertEquals(listOf(33.33, 33.34, 33.33), refunds)
+        assertEquals(100.0, Amount.documentTotal(refunds), 0.0)
+        // A fractional quantity too: 2,5 kg of 7 kg for 1 234,56
+        val first = Remise.refund(1_234.56, 7.0, 0.0, 2.5)
+        val rest = Remise.refund(1_234.56, 7.0, 2.5, 4.5)
+        assertEquals(1_234.56, Amount.documentTotal(listOf(first, rest)), 0.0)
+    }
+
     // ── The form's field ──
 
     @Test

@@ -62,4 +62,7 @@ interface BusinessSettingsDao {
 
     @Query("SELECT remise_max_pct FROM business_settings WHERE id = 1")
     fun observeRemiseMaxPct(): Flow<Double?>
+
+    @Query("UPDATE business_settings SET remise_max_pct = :pct WHERE id = 1")
+    suspend fun updateRemiseMaxPct(pct: Double?)
 }

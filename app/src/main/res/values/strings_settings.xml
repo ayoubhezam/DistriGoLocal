@@ -188,6 +188,13 @@
     <string name="print_fail_not_configured_detail">Choisissez une imprimante pour pouvoir imprimer.</string>
     <string name="print_fail_not_configured_action">Choisir</string>
     <string name="settings_cost_method">Coût des produits</string>
+    <!-- « Remise maximale » (docs/remise_plan.md, D4). %1$s: a percentage already written, « 10 % ». -->
+    <string name="settings_remise_max">Remise maximale</string>
+    <string name="settings_remise_max_none">Sans limite</string>
+    <string name="settings_remise_max_value">Au plus %1$s du total d\'une vente</string>
+    <string name="settings_remise_max_body">La plus grande remise qu\'une vente peut recevoir, en pourcentage du total de ses lignes. 0 : aucune remise. Vide : sans limite.</string>
+    <string name="settings_remise_max_field" formatted="false">Maximum (%)</string>
+    <string name="settings_remise_max_invalid">Entre 0 et 100</string>
     <string name="settings_cost_method_body">Comment le prix d\'achat d\'un produit change quand un bon est reçu. S\'applique aux prochaines réceptions ; le prix d\'achat reste modifiable à la main sur le produit.</string>
     <string name="settings_cost_cmup">Coût moyen pondéré (CMUP)</string>
     <string name="settings_cost_last">Dernier prix d\'achat</string>

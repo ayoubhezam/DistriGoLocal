@@ -12,6 +12,8 @@ import com.distrigo.app.data.local.dao.ReturnableSaleRow
 import com.distrigo.app.data.local.database.AppDatabase
 import com.distrigo.app.data.model.Product
 import com.distrigo.app.data.model.Quantity
+import com.distrigo.app.data.model.Amount
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.RetourClientMotifs
 import com.distrigo.app.data.model.RetourFournisseurMotifs
 import com.distrigo.app.data.model.StockPolicy
@@ -45,6 +47,13 @@ data class ReturnableProduct(
     val maxQuantity: Double,
     val unitPrice  : Double = product.selling_price,
     val lineId     : Int = product.id,
+    /**
+     * From a sale with a remise (docs/remise_plan.md): what the line was really sold for, how much was sold and how much
+     * already came back — what its refund is counted on (Remise.refund), as the repository counts it. Null otherwise.
+     */
+    val lineNet       : Double? = null,
+    val sold          : Double = 0.0,
+    val returnedBefore: Double = 0.0,
 )
 
 /**
@@ -55,8 +64,9 @@ data class RetourCartLine(val returnable: ReturnableProduct, val quantity: Doubl
     val product: Product get() = returnable.product
     /** A line's identity in the selection: what it returns and its motif. */
     val key: String get() = "${returnable.lineId}|$motif"
-    /** What it comes to, at the price of what it returns. */
-    val total: Double get() = quantity * returnable.unitPrice
+    /** What it comes to, at the price of what it returns — or, from a sale with a remise, its share of the line's net. */
+    val total: Double get() = returnable.lineNet?.let { Remise.refund(it, returnable.sold, returnable.returnedBefore, quantity) }
+        ?: Amount.lineTotal(quantity, returnable.unitPrice)
 }
 
 /** Why a quantity cannot be returned, or null when it can: nothing, or more than [max]. */
@@ -175,7 +185,20 @@ abstract class NewRetourViewModel(
 
     fun remove(line: RetourCartLine) { _cart.value = _cart.value.filter { it.key != line.key } }
 
-    fun total(lines: List<RetourCartLine>): Double = lines.sumOf { it.total }
+    /**
+     * The return's total as the repository will save it: each line rounded, and a sale line split across motifs counted
+     * on its own earlier parts (Remise.refund).
+     */
+    fun total(lines: List<RetourCartLine>): Double {
+        val returnedSoFar = mutableMapOf<Int, Double>()
+        return Amount.documentTotal(lines.map { line ->
+            val r = line.returnable
+            val net = r.lineNet ?: return@map Amount.lineTotal(line.quantity, r.unitPrice)
+            val before = returnedSoFar[r.lineId] ?: r.returnedBefore
+            returnedSoFar[r.lineId] = before + line.quantity
+            Remise.refund(net, r.sold, before, line.quantity)
+        })
+    }
 
     fun confirm(onSuccess: () -> Unit, onError: (String) -> Unit) {
         val lines = _cart.value
@@ -234,9 +257,20 @@ class NewRetourClientViewModel @Inject constructor(
         val picked = sale ?: return emptyList()
         val lines = db.retourClientDao().getSaleLinesWithReturned(picked.id)
         val byId = productRepository.getLiveProductsByIds(lines.map { it.product_id }.toSet()).associateBy { it.id }
-        return lines.mapNotNull { line ->
+        // A sale with a remise refunds each line's net (docs/remise_plan.md): shown here as it will be saved
+        val remise = db.venteDao().getVenteById(picked.id)?.remise ?: 0.0
+        val nets = if (remise > 0) Remise.lineNets(lines.map { it.line_total }, remise) else null
+        return lines.mapIndexedNotNull { index, line ->
             if (line.left <= 0) null
-            else byId[line.product_id]?.let { ReturnableProduct(it, line.left, unitPrice = line.unit_price, lineId = line.vente_item_id) }
+            else byId[line.product_id]?.let { product ->
+                val net = nets?.get(index)
+                ReturnableProduct(
+                    product, line.left,
+                    unitPrice = if (net != null && line.sold > 0) net / line.sold else line.unit_price,
+                    lineId = line.vente_item_id,
+                    lineNet = net, sold = line.sold, returnedBefore = line.returned,
+                )
+            }
         }
     }
 

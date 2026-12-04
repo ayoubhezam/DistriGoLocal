@@ -294,4 +294,28 @@ class DocumentRulesTest {
         saleWithRemise(da(100.0), productId = soda)
         assertEquals(900.0, runBlocking { db.venteDao().getVentesWithDetails(null) }.single().vente.total, 0.0)
     }
+
+    /** The Produits report counts each line after its sale's remise; the Ventes report says what the remises took (R4). */
+    @Test
+    fun theReportsCountAfterTheRemise() {
+        val soda = product("Selecto", stock = 50.0)
+        val water = product("Ifri", stock = 50.0)
+        // 10 × 100 + 5 × 100 = 1 500, 10 % off: 1 350; and a sale without a remise of 2 × 100
+        runBlocking {
+            repo.createVente(clientId, null, "depot", listOf(line(soda, 10.0), line(water, 5.0)), null, 0.0, remise = pct(10.0))
+            repo.createVente(clientId, null, "depot", listOf(line(soda, 2.0)), null, 0.0)
+        }
+        val start = "2000-01-01T00:00:00Z"
+        val end = "2100-01-01T00:00:00Z"
+        val byProduct = runBlocking { db.reportDao().productSales(start, end, null) }.associateBy { it.product_id }
+        // Selecto: 1 000 less its 100 share, plus 200 at full price; Ifri: 500 less its 50
+        assertEquals(1_100.0, byProduct.getValue(soda).total, 0.001)
+        assertEquals(450.0, byProduct.getValue(water).total, 0.001)
+        // The products add up to the sales
+        assertEquals(1_550.0, byProduct.values.sumOf { it.total }, 0.001)
+
+        val remises = runBlocking { db.reportDao().salesRemises(start, end, null) }
+        assertEquals(1, remises.count)
+        assertEquals(150.0, remises.total, 0.0)
+    }
 }

@@ -190,6 +190,16 @@ private fun KpiGrid(report: SalesReport) {
                 accent = if (loss) DsColors.Danger else DsColors.Success,
             )
         }
+        // What the remises took off, only when the period has some (docs/remise_plan.md)
+        if (report.remises.count > 0) {
+            KpiTile(
+                stringResource(R.string.rapports_remises), money.figure(report.remises.total), DsColors.PrimaryDark, Modifier.fillMaxWidth(),
+                plural(R.plurals.rapports_remises_sales_n, report.remises.count),
+                Icons.Default.LocalOffer,
+                info = ReportInfo(stringResource(R.string.rapports_remises), stringResource(R.string.rapports_info_remises)),
+                accent = DsColors.AccentTeal,
+            )
+        }
     }
 }
 

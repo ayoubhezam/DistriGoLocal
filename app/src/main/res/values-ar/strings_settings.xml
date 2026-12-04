@@ -191,6 +191,12 @@
     <string name="print_fail_not_configured_detail">اختر طابعة لتتمكن من الطباعة.</string>
     <string name="print_fail_not_configured_action">اختيار</string>
     <string name="settings_cost_method">تكلفة المنتجات</string>
+    <string name="settings_remise_max">الحد الأقصى للتخفيض</string>
+    <string name="settings_remise_max_none">بلا حد</string>
+    <string name="settings_remise_max_value">⁨%1$s⁩ من مجموع عملية البيع كحد أقصى</string>
+    <string name="settings_remise_max_body">أكبر تخفيض يمكن أن تحصل عليه عملية بيع، كنسبة من مجموع أسطرها. ⁨0⁩: بلا تخفيض. فارغ: بلا حد.</string>
+    <string name="settings_remise_max_field" formatted="false">الحد الأقصى (%)</string>
+    <string name="settings_remise_max_invalid">بين ⁨0⁩ و⁨100⁩</string>
     <string name="settings_cost_method_body">كيف يتغير سعر شراء المنتج عند استلام وصل شراء. يُطبَّق على الاستلامات القادمة فقط، ويبقى سعر الشراء قابلًا للتعديل يدويًا في المنتج.</string>
     <string name="settings_cost_cmup">متوسط التكلفة المرجّح</string>
     <string name="settings_cost_last">آخر سعر شراء</string>

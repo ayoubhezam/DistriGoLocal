@@ -109,6 +109,12 @@ class BusinessSettingsRepository(
         emitAll(dao.observeRemiseMaxPct().distinctUntilChanged())
     }
 
+    /** « Remise maximale (%) »: null for no limit. A sale already saved keeps its remise; the next one is checked. */
+    suspend fun setRemiseMaxPct(percent: Double?) {
+        importLegacyIfNeeded()
+        dao.updateRemiseMaxPct(percent?.let(com.distrigo.app.data.model.Remise::normalizePercent))
+    }
+
     /** From the next receipt on: one already received keeps the cost it gave. */
     suspend fun setCostMethod(method: CostMethod) {
         importLegacyIfNeeded()

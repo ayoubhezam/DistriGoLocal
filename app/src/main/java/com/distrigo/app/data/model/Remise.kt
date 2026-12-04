@@ -117,6 +117,25 @@ object Remise {
         return floors.mapIndexed { i, f -> fromCents(f + if (i in extra) 1 else 0) }
     }
 
+    /** What each line was really sold or bought for: its total less its share of [remise] ([spread]). */
+    fun lineNets(lineTotals: List<Double>, remise: Double): List<Double> =
+        lineTotals.zip(spread(lineTotals, remise)) { total, share ->
+            BigDecimal.valueOf(total).subtract(BigDecimal.valueOf(share)).setScale(Amount.DECIMALS, RoundingMode.HALF_UP).toDouble()
+        }
+
+    /**
+     * What coming back of [quantity] refunds, of a line [sold] for [lineNet] after the remise, [returnedBefore] of it having
+     * come back already: the net in proportion, counted on everything returned so far, so that the refunds of a line add
+     * up to its net exactly once all of it has come back (docs/remise_plan.md, R4).
+     */
+    fun refund(lineNet: Double, sold: Double, returnedBefore: Double, quantity: Double): Double {
+        if (sold <= 0) return 0.0
+        fun upTo(returned: BigDecimal) = BigDecimal.valueOf(lineNet).multiply(returned)
+            .divide(BigDecimal.valueOf(sold), Amount.DECIMALS, RoundingMode.HALF_UP)
+        val before = BigDecimal.valueOf(returnedBefore)
+        return upTo(before.add(BigDecimal.valueOf(quantity))).subtract(upTo(before)).toDouble()
+    }
+
     /** A percentage as the fields keep one: two decimals. */
     fun normalizePercent(value: Double): Double =
         if (!value.isFinite()) value else BigDecimal.valueOf(value).setScale(Amount.DECIMALS, RoundingMode.HALF_UP).toDouble()

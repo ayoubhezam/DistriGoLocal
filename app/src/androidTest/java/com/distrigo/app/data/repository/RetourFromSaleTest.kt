@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.core.text.UserFacingException
 import com.distrigo.app.data.local.database.AppDatabase
 import com.distrigo.app.data.local.database.withChangeTracking
+import com.distrigo.app.data.model.Remise
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -155,6 +156,42 @@ class RetourFromSaleTest {
     // ── helpers ──
 
     private var names = 0
+
+    /** A sale with a remise refunds what each line was really sold for, to the centime (docs/remise_plan.md, R4). */
+    @Test
+    fun aSaleWithARemiseRefundsTheNet() = runBlocking {
+        val milk = product(50.0)
+        val oil = (products.addProduct(mapOf("name" to "Huile Elio 5L", "selling_price" to 750.0, "purchase_price" to 600.0, "stock" to 50.0))["id"] as Number).toInt()
+        val client = client()
+        // 10 × 110 + 2 × 750 = 2 600, 10 % off: 2 340 owed; the lines' nets are 990 and 1 350
+        products.createVente(
+            client, null, "depot",
+            listOf(mapOf("product_id" to milk, "quantity" to 10.0, "unit_price" to 110.0), mapOf("product_id" to oil, "quantity" to 2.0, "unit_price" to 750.0)),
+            null, 0.0, remise = Remise.Typed(10.0, isPercent = true),
+        )
+        val venteId = sql.long("SELECT MAX(id) FROM ventes").toInt()
+        val items = db.venteDao().getItemsForVente(venteId).sortedBy { it.id }
+        fun returning(index: Int, quantity: Double, motif: String) =
+            mapOf("vente_item_id" to items[index].id, "product_id" to items[index].product_id, "quantity" to quantity, "motif" to motif)
+        assertEquals(2_340.0, balance(client), 0.001)
+
+        // 4 of the 10 milk: 396 back, 99 a unit
+        assertNull(retours.createRetour(client, venteId, "depot", "2026-12-04", "Client insatisfait", null, listOf(returning(0, 4.0, "Client insatisfait")))["error"])
+        val first = db.retourClientDao().getRetoursForClient(client).single()
+        assertEquals(396.0, first.total, 0.001)
+        assertEquals(99.0, db.retourClientDao().getItemsForRetour(first.id).single().unit_price, 0.001)
+        assertEquals(1_944.0, balance(client), 0.001)
+
+        // All the rest, the oil split across two motifs: everything back is everything refunded, 2 340 exactly
+        assertNull(
+            retours.createRetour(
+                client, venteId, "depot", "2026-12-04", null, null,
+                listOf(returning(0, 6.0, "Client insatisfait"), returning(1, 1.0, "Client insatisfait"), returning(1, 1.0, "Produit défectueux")),
+            )["error"]
+        )
+        assertEquals(2_340.0, db.retourClientDao().getRetoursForClient(client).sumOf { it.total }, 0.001)
+        assertEquals(0.0, balance(client), 0.001)
+    }
 
     private suspend fun product(stock: Double): Int =
         (products.addProduct(mapOf("name" to "Lait Candia 1L", "selling_price" to 110.0, "purchase_price" to 95.0, "stock" to stock))["id"] as Number).toInt()

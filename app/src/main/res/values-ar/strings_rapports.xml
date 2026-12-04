@@ -35,6 +35,16 @@
     <string name="rapports_info_avg_basket">متوسط قيمة البيع = رقم الأعمال ÷ عدد المبيعات</string>
     <string name="rapports_gross_margin">الهامش الإجمالي</string>
     <string name="rapports_info_gross_margin">الهامش الإجمالي = رقم الأعمال − تكلفة المبيعات</string>
+    <string name="rapports_remises">التخفيضات الممنوحة</string>
+    <string name="rapports_info_remises">التخفيضات الممنوحة = ما خصمته التخفيضات من مبيعات الفترة.\nرقم الأعمال والهامش محسوبان بعد التخفيضات.</string>
+    <plurals name="rapports_remises_sales_n">
+        <item quantity="zero">لا عمليات بيع</item>
+        <item quantity="one">عملية بيع واحدة</item>
+        <item quantity="two">عمليتا بيع</item>
+        <item quantity="few">⁨%d⁩ عمليات بيع</item>
+        <item quantity="many">⁨%d⁩ عملية بيع</item>
+        <item quantity="other">⁨%d⁩ عملية بيع</item>
+    </plurals>
     <string name="rapports_margin_rate">نسبة الهامش</string>
     <string name="rapports_info_margin_rate">نسبة الهامش = الهامش الإجمالي ÷ تكلفة المبيعات × 100</string>
     <string name="rapports_depot_camion">المستودع والشاحنة</string>
