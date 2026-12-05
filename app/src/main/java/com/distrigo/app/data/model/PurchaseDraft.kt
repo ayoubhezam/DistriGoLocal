@@ -53,7 +53,11 @@ data class PurchaseDraft(
      */
     val blockState     : DraftBlock = DraftBlock.NONE,
     /** The edited bon's number as shown — "#26" or "BA-6DED-000031"; null for a new bon. */
-    val sourceNumber   : String? = null
+    val sourceNumber   : String? = null,
+    /** The supplier's remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput    : String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct    : Boolean = false
 ) {
     val isEdit: Boolean get() = sourceOrderId != null
 }
@@ -72,7 +76,11 @@ data class DraftSnapshot(
     val montantPaye    : String,
     val lastStep       : String,
     val sourceOrderId  : Int?    = null,
-    val baseFingerprint: String? = null
+    val baseFingerprint: String? = null,
+    /** The supplier's remise as typed, raw like [montantPaye]; blank for none (docs/remise_plan.md). */
+    val remiseInput    : String  = "",
+    /** [remiseInput] is a percentage rather than DA. */
+    val remiseIsPct    : Boolean = false
 ) {
     /**
      * Whether there is nothing here worth keeping.
@@ -82,12 +90,14 @@ data class DraftSnapshot(
      * and counting it meant that opening "Nouveau bon", picking a supplier and pressing Back left a
      * Brouillon behind with no product, no quantity, no note and no amount in it.
      *
-     * What does count is what a person actually entered about the bon: its lines, its note, or the
-     * amount paid. Any one of them makes the draft worth resuming.
+     * What does count is what a person actually entered about the bon: its lines, its note, the
+     * amount paid, or the remise. Any one of them makes the draft worth resuming.
      *
      * Only consulted for a new bon. An edit is measured against its base fingerprint instead, since
      * it is non-empty from its very first emission.
      */
-    val isEmpty: Boolean get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank()
-    val total: Double get() = lines.sumOf { it.quantity * it.unit_cost }
+    val isEmpty: Boolean get() = lines.isEmpty() && note.isBlank() && montantPaye.isBlank() && remiseInput.isBlank()
+
+    /** The card's total: what is left to pay once the remise as typed is taken off (the lines' total if it cannot be). */
+    val total: Double get() = Remise.entry(Amount.documentTotal(lines.map { Amount.lineTotal(it.quantity, it.unit_cost) }), remiseInput, remiseIsPct, null).net
 }

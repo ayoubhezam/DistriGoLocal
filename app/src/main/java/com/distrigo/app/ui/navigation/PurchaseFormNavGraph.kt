@@ -881,7 +881,13 @@ fun NavGraphBuilder.purchaseFormGraph(
                             }
 
                             val priceHistoryValues = history
-                                .filterNot { isEdit && editingOrder != null && it.date.take(10) == editingOrder.date.take(10) && it.unit_cost == item.unitCost }
+                                // Not this bon's own prices: by the bon they were paid on — after a remise its price is
+                                // the net cost, not the line's (docs/remise_plan.md) — or for a price from before bons
+                                // were linked, by its day and price
+                                .filterNot {
+                                    isEdit && (it.purchase_order_id == orderIdArg ||
+                                        (it.purchase_order_id == null && editingOrder != null && it.date.take(10) == editingOrder.date.take(10) && it.unit_cost == item.unitCost))
+                                }
                                 .take(4)
                                 .map { it.unit_cost }
 
@@ -1127,7 +1133,14 @@ fun NavGraphBuilder.purchaseFormGraph(
             var isSaving by remember { mutableStateOf(false) }
             // Why the last save failed: it rolled back and the draft is kept, so the reason is said by the button
             var saveError by remember { mutableStateOf("") }
-            val total = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitCost) })
+            val remiseInput by session.formRemiseInput.collectAsStateWithLifecycle()
+            val remiseIsPct by session.formRemiseIsPct.collectAsStateWithLifecycle()
+            // The lines' total at the supplier's prices, the supplier's remise as typed (docs/remise_plan.md, R5), and what
+            // is left to pay: the payment, the advance check and « Confirmer » count on that net. No maximum: « Remise
+            // maximale » is for sales (owner, 2026-12-05).
+            val gross = com.distrigo.app.data.model.Amount.documentTotal(cartItems.map { com.distrigo.app.data.model.Amount.lineTotal(it.quantity, it.unitCost) })
+            val remise = com.distrigo.app.data.model.Remise.entry(gross, remiseInput, remiseIsPct, null)
+            val total = remise.net
 
             // What « Montant payé » holds, read as it is saved: null for text a draft kept from before the field cleaned
             // what was typed, which the field marks and « Confirmer » refuses rather than saving 0 (audit 2026-11-09, FIN-01).
@@ -1146,6 +1159,8 @@ fun NavGraphBuilder.purchaseFormGraph(
                 // it in the cart; this is the block behind that marker.
                 if (missingProductIds.isNotEmpty() || fractionalPieces != null) return
                 val paidAmount = paid ?: return
+                // The field says what is wrong with it; « Confirmer » is off until it is right
+                val typedRemise = remise.typed?.takeIf { remise.valid } ?: return
                 isSaving = true; saveError = ""
                 val orderItems = cartItems.map { ci ->
                     mapOf(
@@ -1168,6 +1183,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                             note        = note.trim().ifEmpty { null },
                             montantPaye = paidAmount,
                             draftId     = session.draftId,
+                            remise      = typedRemise,
                             onSuccess   = { session.onCommitted(); onSaved() },
                             onError     = { error -> session.onCommitFailed(); isSaving = false; saveError = error }
                         )
@@ -1179,6 +1195,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                             note        = note.trim().ifEmpty { null },
                             montantPaye = paidAmount,
                             draftId     = session.draftId,
+                            remise      = typedRemise,
                             onSuccess   = { session.onCommitted(); onSaved() },
                             onError     = { error -> session.onCommitFailed(); isSaving = false; saveError = error }
                         )
@@ -1220,7 +1237,9 @@ fun NavGraphBuilder.purchaseFormGraph(
                 Step3Validation(
                     selectedSupplier    = formSupplier,
                     cartItems           = cartItems,
-                    total               = total,
+                    remise              = remise,
+                    onRemiseInputChange = { session.setFormRemiseInput(it) },
+                    onRemiseIsPctChange = { session.setFormRemiseIsPct(it) },
                     montantPaye         = montantPaye,
                     onMontantPayeChange = { session.setFormMontantPaye(it) },
                     note                = note,

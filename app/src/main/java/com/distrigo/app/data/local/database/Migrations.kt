@@ -1379,6 +1379,20 @@ val MIGRATION_70_71 = object : Migration(70, 71) {
 }
 
 /**
+ * Version 72 (docs/remise_plan.md, R5; owner, 2026-12-04): the supplier's remise on a whole bon. `purchase_orders.total`
+ * stays what is to be paid; the remise (DA) and the percentage typed are kept beside it, and the purchase draft keeps the
+ * remise as typed. Every existing bon has no remise, so no figure, cost or price changes.
+ */
+val MIGRATION_71_72 = object : Migration(71, 72) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `purchase_orders` ADD COLUMN `remise` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `purchase_orders` ADD COLUMN `remise_pct` REAL")
+        db.execSQL("ALTER TABLE `purchase_drafts` ADD COLUMN `remise_input` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `purchase_drafts` ADD COLUMN `remise_is_pct` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
  * The price history as the bons give it: one row per bon line, its cost at the bon's date and supplier (DB-01). The
  * rows replaced are recorded as deleted by the tombstone triggers, as any delete is.
  */
@@ -1421,6 +1435,7 @@ internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_68_69,
     MIGRATION_69_70,
     MIGRATION_70_71,
+    MIGRATION_71_72,
 ).map(LicenseWriteGate::lifting).toTypedArray()
 
 /**

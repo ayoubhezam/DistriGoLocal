@@ -224,5 +224,8 @@ fun PurchaseOrder.toReceiptData(business: BusinessSettings): ReceiptData = Recei
     businessPhone    = business.phone,
     businessLogoPath = business.logoPath,
     moneyFormat      = business.moneyFormat,
+    // The supplier's remise (docs/remise_plan.md, R5): printed as on a sale, the lines at the supplier's prices
+    remise           = remise,
+    remisePct        = remise_pct,
     // clientType / clientSecteur stay null: a purchase order records no customer, and the header omits those rows rather than printing empty ones.
 )

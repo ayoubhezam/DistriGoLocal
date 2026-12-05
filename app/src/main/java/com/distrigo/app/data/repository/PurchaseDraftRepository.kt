@@ -10,6 +10,7 @@ import com.distrigo.app.data.model.DraftBlock
 import com.distrigo.app.data.model.DraftLine
 import com.distrigo.app.data.model.DraftSnapshot
 import com.distrigo.app.data.model.PurchaseDraft
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.numberLabel
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -88,7 +89,9 @@ class PurchaseDraftRepository(private val db: AppDatabase) {
                     updated_at       = now,
                     source_order_id  = snapshot.sourceOrderId,
                     base_fingerprint = snapshot.baseFingerprint,
-                    base_captured_at = snapshot.sourceOrderId?.let { now }
+                    base_captured_at = snapshot.sourceOrderId?.let { now },
+                    remise_input     = snapshot.remiseInput,
+                    remise_is_pct    = snapshot.remiseIsPct
                 )
             ).toInt()
         }
@@ -103,7 +106,9 @@ class PurchaseDraftRepository(private val db: AppDatabase) {
                 item_count    = snapshot.lines.size,
                 total         = snapshot.total,
                 last_step     = snapshot.lastStep,
-                updated_at    = now
+                updated_at    = now,
+                remise_input  = snapshot.remiseInput,
+                remise_is_pct = snapshot.remiseIsPct
                 // source_order_id / base_fingerprint / base_captured_at are set once, at insert:
                 // the base is what the session started from and must not drift under it.
             )
@@ -148,7 +153,8 @@ class PurchaseDraftRepository(private val db: AppDatabase) {
             supplierId  = order.supplier_id,
             montantPaye = prefilledMontantPaye(order),
             note        = order.note.orEmpty(),
-            lines       = prefilledLinesFor(items)
+            lines       = prefilledLinesFor(items),
+            remise      = Remise.inputOf(order.remise, order.remise_pct)
         )
     }
 
@@ -198,7 +204,9 @@ class PurchaseDraftRepository(private val db: AppDatabase) {
         baseFingerprint = base_fingerprint,
         baseCapturedAt  = base_captured_at,
         blockState      = block,
-        sourceNumber    = source_order_id?.let { numberLabel(db.purchaseDao().getNumero(it), it) }
+        sourceNumber    = source_order_id?.let { numberLabel(db.purchaseDao().getNumero(it), it) },
+        remiseInput     = remise_input,
+        remiseIsPct     = remise_is_pct
     )
 
     companion object {

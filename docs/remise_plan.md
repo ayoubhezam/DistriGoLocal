@@ -1,6 +1,6 @@
 # Remise — a discount on the whole bon
 
-**Status:** plan approved by the owner on 2026-12-04, with D1–D6 below. Built in phases R1–R5; each phase stops for
+**Status:** plan approved by the owner on 2026-12-04, with D1–D7 below. Built in phases R1–R5 (all five done); each phase stops for
 the owner's OK before the next. Not built: the Timbre and the switch forbidding remises to reps (see §8).
 
 Paths are relative to `app/src/main/java/com/distrigo/app/`.
@@ -23,6 +23,7 @@ A remise on the whole document, typed as an amount in DA or as a percentage:
 | D4 | The switch forbidding remises to reps comes later, with roles. A maximum % is built now, for everyone. |
 | D5 | Achats: the price history (and so the suggested purchase price) records the net cost. |
 | D6 | The « Lignes de vente » export gets a « Net (DA) » column: each line's share after the remise. |
+| D7 | (2026-12-05) « Remise maximale » applies to sales only, « Sans limite » by default: a supplier's remise is not a rep's choice. |
 
 ## 3. Why `total` is the net (D1)
 
@@ -74,6 +75,7 @@ triggers cover new columns on their own (`ChangeTracking.kt`).
 | `data/export/ExportDatasets.kt` | Ventes: « Total brut », « Remise », « Remise (%) » before « Total (DA) » (still the amount due); Lignes de vente: « Net (DA) » (D6) | R4 (Achats: R5) |
 | Paramètres | « Remise maximale (%) », empty by default | R4 |
 | Achats: `createPurchaseOrder` / `updatePurchaseOrder` / `receivePurchaseOrder`, form, drafts, bon detail, receipt, export | Lines keep the supplier's prices; each line's net cost (its net share ÷ quantity) goes to the price history (D5), CMUP / last price at receipt (FIN-04), `cost_before` / `cost_after` and the stock movement value | R5 |
+| `data/local/dao/PriceMovementDao.kt` (the product's « Historique des prix ») | A purchase's unit price after the bon's remise, in proportion (D5) | R5 |
 
 Unchanged: stock quantities and the dépôt guard. A sale's stock movement keeps the line price (the remise is on the
 bon, not the product); purchase movements value the stock at its net cost (R5). Supplier returns take the product's

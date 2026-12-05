@@ -137,6 +137,11 @@ enum class ExportDataset(val fileName: String, val label: String, val byPeriod: 
                 dateTime("Date", "dated_at"),
                 text("Fournisseur", "supplier_name"),
                 label("Statut", "status", mapOf("pending" to "En attente", "received" to "Reçu")),
+                // The supplier's remise (docs/remise_plan.md, R5), as on Ventes: the lines' total, what it took off and its
+                // % when typed as one, before « Total », which stays what is to be paid
+                ExportColumn("Total brut (DA)") { row -> ExportCell.Number(row.double("total")?.let { Amount.documentTotal(listOf(it, row.double("remise") ?: 0.0)) }) },
+                amount("Remise (DA)", "remise"),
+                ExportColumn("Remise (%)") { ExportCell.Number(it.double("remise_pct"), decimals = 2, trimZeros = true) },
                 amount("Total (DA)", "total"),
                 amount("Payé (DA)", "montant_paye"),
                 ExportColumn("Reste (DA)") { ExportCell.Number(remaining(it.double("total"), it.double("montant_paye"))) },

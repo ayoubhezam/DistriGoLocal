@@ -124,6 +124,16 @@ object Remise {
         }
 
     /**
+     * The cost of one unit of a line bought for [lineNet] after the bon's remise ([lineNets]), [quantity] units of it: to the
+     * centime, half up, as the cost a receipt gives the product (docs/remise_plan.md, D5). [lineNet] as it is for a line with
+     * no quantity, which a saved bon never has.
+     */
+    fun unitCost(lineNet: Double, quantity: Double): Double {
+        if (!(quantity > 0)) return lineNet
+        return BigDecimal.valueOf(lineNet).divide(BigDecimal.valueOf(quantity), Amount.DECIMALS, RoundingMode.HALF_UP).toDouble()
+    }
+
+    /**
      * What coming back of [quantity] refunds, of a line [sold] for [lineNet] after the remise, [returnedBefore] of it having
      * come back already: the net in proportion, counted on everything returned so far, so that the refunds of a line add
      * up to its net exactly once all of it has come back (docs/remise_plan.md, R4).

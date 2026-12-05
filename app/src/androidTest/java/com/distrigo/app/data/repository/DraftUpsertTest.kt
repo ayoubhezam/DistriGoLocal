@@ -4,6 +4,8 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.data.local.database.AppDatabase
+import com.distrigo.app.data.model.DraftLine
+import com.distrigo.app.data.model.DraftSnapshot
 import com.distrigo.app.data.model.TourneeVenteDraftSnapshot
 import com.distrigo.app.data.model.VenteDraftLine
 import com.distrigo.app.data.model.VenteDraftSnapshot
@@ -98,5 +100,33 @@ class DraftUpsertTest {
             assertEquals("7.5", it.remiseInput)
             assertEquals(true, it.remiseIsPct)
         }
+    }
+
+    /** The supplier's remise on an Achats draft (docs/remise_plan.md, R5): kept as typed, the card showing the net. */
+    @Test
+    fun aPurchaseDraftKeepsItsRemiseAndShowsTheNet() = runBlocking {
+        val purchases = PurchaseDraftRepository(db)
+        val lines = listOf(DraftLine(1, "Lait", 10.0, 110.0, 10.0, 1, false, null))
+        val snapshot = DraftSnapshot(
+            supplierId = 1, supplierName = "Soummam", lines = lines, note = "", montantPaye = "", lastStep = "validation",
+            remiseInput = "10", remiseIsPct = true,
+        )
+        val id = purchases.upsert(null, snapshot)!!
+        purchases.getDraft(id)!!.let {
+            assertEquals("10", it.remiseInput)
+            assertEquals(true, it.remiseIsPct)
+            // The card: 1 100 less 10 %
+            assertEquals(990.0, it.total, 0.0)
+        }
+
+        purchases.upsert(id, snapshot.copy(remiseInput = "100", remiseIsPct = false))
+        purchases.getDraft(id)!!.let {
+            assertEquals("100", it.remiseInput)
+            assertEquals(false, it.remiseIsPct)
+            assertEquals(1000.0, it.total, 0.0)
+        }
+        // A remise alone is worth keeping
+        assertEquals(false, snapshot.copy(lines = emptyList()).isEmpty)
+        assertEquals(true, snapshot.copy(lines = emptyList(), remiseInput = "").isEmpty)
     }
 }

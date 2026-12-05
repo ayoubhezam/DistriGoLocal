@@ -7,6 +7,7 @@ import com.distrigo.app.data.model.DraftLine
 import com.distrigo.app.data.model.DraftSnapshot
 import com.distrigo.app.data.model.Product
 import com.distrigo.app.data.model.PurchaseDraft
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.model.Supplier
 import com.distrigo.app.data.repository.ProductRepository
 import com.distrigo.app.data.repository.PurchaseDraftRepository
@@ -84,6 +85,15 @@ class PurchaseFormSessionViewModel @Inject constructor(
     }
     fun setFormNote(note: String) { _formNote.value = note }
     fun setFormMontantPaye(value: String) { _formMontantPaye.value = value }
+
+    // The supplier's remise on the whole bon, as typed, and whether in % (docs/remise_plan.md, R5). No maximum: the
+    // business's « Remise maximale » is for sales (owner, 2026-12-05).
+    private val _formRemiseInput = MutableStateFlow("")
+    val formRemiseInput: StateFlow<String> = _formRemiseInput
+    private val _formRemiseIsPct = MutableStateFlow(false)
+    val formRemiseIsPct: StateFlow<Boolean> = _formRemiseIsPct
+    fun setFormRemiseInput(value: String) { _formRemiseInput.value = value }
+    fun setFormRemiseIsPct(value: Boolean) { _formRemiseIsPct.value = value }
 
     // ── Step 02 browsing state ───────────────────────────────────────────────
     //
@@ -193,7 +203,7 @@ class PurchaseFormSessionViewModel @Inject constructor(
     private val autosave = DraftAutosave(
         host    = this,
         scope   = viewModelScope,
-        signals = listOf(_formSupplier, _formCartItems, _formNote, _formMontantPaye)
+        signals = listOf(_formSupplier, _formCartItems, _formNote, _formMontantPaye, _formRemiseInput, _formRemiseIsPct)
     )
 
     /** Writes the current form now rather than waiting out the debounce — see [DraftAutosave.flush]. */
@@ -224,7 +234,9 @@ class PurchaseFormSessionViewModel @Inject constructor(
         montantPaye     = _formMontantPaye.value,
         lastStep        = savedState[KEY_LAST_STEP] ?: "",
         sourceOrderId   = sourceOrderId,
-        baseFingerprint = baseFingerprint
+        baseFingerprint = baseFingerprint,
+        remiseInput     = _formRemiseInput.value,
+        remiseIsPct     = _formRemiseIsPct.value
     )
 
     fun setLastStep(route: String) { savedState[KEY_LAST_STEP] = route }
@@ -307,6 +319,11 @@ class PurchaseFormSessionViewModel @Inject constructor(
 
         _formNote.value        = order.note.orEmpty()
         _formMontantPaye.value = PurchaseDraftRepository.montantPayeText(order.montant_paye ?: 0.0)
+        // As the fingerprint reads a saved bon's (PurchaseDraftRepository.committedFingerprint)
+        Remise.inputOf(order.remise, order.remise_pct).let { (input, isPct) ->
+            _formRemiseInput.value = input
+            _formRemiseIsPct.value = isPct
+        }
         _formSupplier.value    = productRepository.getSuppliers().find { it.id == order.supplier_id }
 
         // Every field is carried across as recorded. Anything defaulted here is written straight
@@ -411,6 +428,8 @@ class PurchaseFormSessionViewModel @Inject constructor(
         _missingProductIds.value = missing
         _formNote.value        = draft.note
         _formMontantPaye.value = draft.montantPaye
+        _formRemiseInput.value = draft.remiseInput
+        _formRemiseIsPct.value = draft.remiseIsPct
     }
 
     /** Keeps a deleted product's line visible and named instead of dropping it. */
@@ -451,6 +470,8 @@ class PurchaseFormSessionViewModel @Inject constructor(
         _formCartItems.value     = emptyList()
         _formNote.value          = ""
         _formMontantPaye.value   = ""
+        _formRemiseInput.value   = ""
+        _formRemiseIsPct.value   = false
         _missingProductIds.value = emptySet()
     }
 

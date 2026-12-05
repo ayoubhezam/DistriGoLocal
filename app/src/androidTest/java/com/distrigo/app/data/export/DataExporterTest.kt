@@ -146,11 +146,29 @@ class DataExporterTest {
     @Test
     fun achatsAreDatedByTheirInstantOrTheirCalendarDate() {
         val rows = export(ExportDataset.ACHATS)
-        assertEquals(listOf("N°", "Date", "Fournisseur", "Statut", "Total (DA)", "Payé (DA)", "Reste (DA)", "Note"), rows[0])
+        assertEquals(
+            listOf("N°", "Date", "Fournisseur", "Statut", "Total brut (DA)", "Remise (DA)", "Remise (%)", "Total (DA)", "Payé (DA)", "Reste (DA)", "Note"),
+            rows[0]
+        )
         val byNumber = rows.drop(1).associateBy { it[0] }
         assertEquals(2, byNumber.size)
-        assertEquals(listOf("17/09/2026 09:00", "Laiterie Soummam", "Reçu", "12000,00", "5000,00", "7000,00", ""), byNumber.getValue("BA-6DED-000001").drop(1))
-        assertEquals(listOf("17/09/2026", "Laiterie Soummam", "En attente", "700,00", "0,00", "700,00", ""), byNumber.getValue("BA-6DED-000002").drop(1))
+        assertEquals(
+            listOf("17/09/2026 09:00", "Laiterie Soummam", "Reçu", "12000,00", "0,00", "", "12000,00", "5000,00", "7000,00", ""),
+            byNumber.getValue("BA-6DED-000001").drop(1)
+        )
+        assertEquals(
+            listOf("17/09/2026", "Laiterie Soummam", "En attente", "700,00", "0,00", "", "700,00", "0,00", "700,00", ""),
+            byNumber.getValue("BA-6DED-000002").drop(1)
+        )
+    }
+
+    /** A bon with the supplier's remise (docs/remise_plan.md, R5): its gross, its remise and its % beside what is due. */
+    @Test
+    fun aBonWithARemiseGivesItsGrossAndItsRemise() {
+        // 2 600 at the supplier's prices, 260 DA off
+        insert("INSERT INTO purchase_orders (id, supplier_id, supplier_name, date, total, montant_paye, status, created_at, remise, remise_pct, uuid) VALUES (30, 1, 'Laiterie Soummam', '2026-09-20', 2340, 340, 'pending', '2026-09-20T09:00:00Z', 260, NULL, ?)", uuid())
+        val bon = export(ExportDataset.ACHATS, ExportPeriod(LocalDate.of(2026, 9, 20), LocalDate.of(2026, 9, 20)))
+        assertEquals(listOf("2600,00", "260,00", "", "2340,00", "340,00", "2000,00"), bon[1].subList(4, 10))
     }
 
     @Test

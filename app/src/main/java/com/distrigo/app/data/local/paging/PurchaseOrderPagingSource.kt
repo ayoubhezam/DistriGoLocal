@@ -105,4 +105,6 @@ internal fun PurchaseOrderListRow.toPurchaseOrder() = PurchaseOrder(
     montant_paye       = order.montant_paye,
     supplier_image_uri = order.supplier_image_uri,
     numero             = order.numero,
+    remise             = order.remise,
+    remise_pct         = order.remise_pct,
 )

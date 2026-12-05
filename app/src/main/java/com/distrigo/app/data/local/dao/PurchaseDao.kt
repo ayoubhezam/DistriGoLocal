@@ -83,10 +83,10 @@ interface PurchaseDao {
 
     @Query("""
         UPDATE purchase_orders
-        SET note = :note, montant_paye = :montantPaye, total = :total
+        SET note = :note, montant_paye = :montantPaye, total = :total, remise = :remise, remise_pct = :remisePct
         WHERE id = :id
     """)
-    suspend fun updateOrderFields(id: Int, note: String?, montantPaye: Double, total: Double)
+    suspend fun updateOrderFields(id: Int, note: String?, montantPaye: Double, total: Double, remise: Double, remisePct: Double?)
 
     @Query("DELETE FROM purchase_orders WHERE id = :id")
     suspend fun deleteOrderById(id: Int)

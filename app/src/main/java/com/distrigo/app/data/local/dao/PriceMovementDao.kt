@@ -31,7 +31,9 @@ interface PriceMovementDao {
             "o.supplier_name AS party, " +
             // A bon created before instants were recorded is dated by its calendar date, as the export dates it.
             "CASE WHEN COALESCE(o.created_at, '') GLOB '????-??-??T*' THEN o.created_at ELSE o.date END AS dated_at, " +
-            "i.unit_cost AS unit_price, i.quantity AS quantity " +
+            // What a unit really cost after the bon's remise (docs/remise_plan.md, D5): the supplier's price in proportion
+            "CASE WHEN o.remise > 0 THEN ROUND(i.unit_cost * o.total / (o.total + o.remise), 2) ELSE i.unit_cost END AS unit_price, " +
+            "i.quantity AS quantity " +
             "FROM purchase_order_items i JOIN purchase_orders o ON o.id = i.purchase_order_id " +
             "WHERE i.product_id = :productId " +
             "UNION ALL " +

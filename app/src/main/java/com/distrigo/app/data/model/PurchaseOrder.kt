@@ -16,5 +16,12 @@ data class PurchaseOrder(
     /** See [numberLabel]. */
     val numero             : String? = null,
     /** Still to be paid once the supplier's later payments are spent, oldest bons first (REP-02); null if unknown. */
-    val reste              : Double? = null
-)
+    val reste              : Double? = null,
+    /** The supplier's remise on the whole bon, in DA (docs/remise_plan.md): [total] is what is left once it is taken off. */
+    val remise             : Double = 0.0,
+    /** The percentage typed, when the remise was typed as one. */
+    val remise_pct         : Double? = null
+) {
+    /** What the lines add up to at the supplier's prices, before the remise. */
+    val gross: Double get() = Amount.documentTotal(listOf(total, remise))
+}

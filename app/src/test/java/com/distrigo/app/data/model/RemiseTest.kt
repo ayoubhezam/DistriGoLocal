@@ -10,6 +10,19 @@ import org.junit.Test
 /** The remise on a whole bon (docs/remise_plan.md §5). */
 class RemiseTest {
 
+    /** A unit's net cost on a bon (R5, D5): the line's net over its quantity, to the centime, half up. */
+    @Test
+    fun aUnitCostsItsLinesNetOverItsQuantity() {
+        assertEquals(99.0, Remise.unitCost(990.0, 10.0), 0.0)
+        // 66,66 ÷ 4 = 16,665 → 16,67
+        assertEquals(16.67, Remise.unitCost(66.66, 4.0), 0.0)
+        assertEquals(33.33, Remise.unitCost(100.0, 3.0), 0.0)
+        // A weighed line: 2,5 kg for 337,50
+        assertEquals(135.0, Remise.unitCost(337.5, 2.5), 0.0)
+        // No quantity, which a saved bon never has: the line as it is
+        assertEquals(12.0, Remise.unitCost(12.0, 0.0), 0.0)
+    }
+
     private fun da(value: Double) = Typed(value, isPercent = false)
     private fun pct(value: Double) = Typed(value, isPercent = true)
 

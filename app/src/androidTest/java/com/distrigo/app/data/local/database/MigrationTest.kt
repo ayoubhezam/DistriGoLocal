@@ -949,6 +949,29 @@ class MigrationTest {
         sql.close()
     }
 
+    @Test
+    fun migration71To72AddsTheSuppliersRemiseAndChangesNoFigure() {
+        helper.createDatabase(TEST_DB, 71).apply {
+            val now = "2026-12-05T09:30:00Z"
+            execSQL("INSERT INTO suppliers (id, name, balance, initial_balance, created_at) VALUES (1, 'Laiterie Soummam', 4000.0, 0.0, '$now')")
+            execSQL(
+                "INSERT INTO purchase_orders (id, supplier_id, date, total, status, montant_paye, created_at) " +
+                    "VALUES (1, 1, '2026-12-05', 5000.0, 'received', 1000.0, '$now')"
+            )
+            execSQL(
+                "INSERT INTO purchase_drafts (supplier_id, supplier_name, items_json, note, montant_paye, item_count, total, last_step, created_at, updated_at) " +
+                    "VALUES (1, 'Laiterie Soummam', '[]', '', '200', 0, 0.0, 'products', '$now', '$now')"
+            )
+            close()
+        }
+        val sql = helper.runMigrationsAndValidate(TEST_DB, 72, true, MIGRATION_71_72)
+        // The bon keeps its total and payment, with no remise
+        assertEquals("5000.0|1000.0|0.0|null", sql.text("SELECT total || '|' || montant_paye || '|' || remise || '|' || IFNULL(remise_pct, 'null') FROM purchase_orders WHERE id = 1"))
+        // The draft: nothing typed
+        assertEquals(listOf("|0"), sql.texts("SELECT remise_input || '|' || remise_is_pct FROM purchase_drafts"))
+        sql.close()
+    }
+
     private fun SupportSQLiteDatabase.insertLedgerAtVersion33() {
         val now = "2026-09-01T09:30:00Z"
         execSQL(

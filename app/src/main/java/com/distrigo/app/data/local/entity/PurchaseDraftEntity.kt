@@ -1,5 +1,6 @@
 package com.distrigo.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -53,5 +54,13 @@ data class PurchaseDraftEntity(
     // ── edit mode ────────────────────────────────────────────────────────────
     val source_order_id : Int?    = null,
     val base_fingerprint: String? = null,
-    val base_captured_at: String? = null
+    val base_captured_at: String? = null,
+
+    // ── remise (v72, docs/remise_plan.md) — last: MIGRATION_71_72 appends them ──
+    /** The remise as typed, raw like [montant_paye]; empty for none. */
+    @ColumnInfo(defaultValue = "''")
+    val remise_input: String = "",
+    /** [remise_input] is a percentage rather than DA. */
+    @ColumnInfo(defaultValue = "0")
+    val remise_is_pct: Boolean = false
 )

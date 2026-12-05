@@ -6,6 +6,7 @@ import com.distrigo.app.data.model.PurchaseOrder
 import com.distrigo.app.data.model.PurchaseOrderItem
 import com.distrigo.app.data.model.DraftBaseState
 import com.distrigo.app.data.model.PurchaseDraft
+import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.repository.ProductRepository
 import com.distrigo.app.data.repository.PurchaseDraftRepository
 import androidx.compose.runtime.snapshotFlow
@@ -136,6 +137,8 @@ class PurchaseViewModel @Inject constructor(
         note       : String?,
         montantPaye : Double = 0.0,
         draftId    : Int? = null,
+        /** The supplier's remise on the whole bon, as typed (docs/remise_plan.md). */
+        remise     : Remise.Typed,
         onSuccess  : () -> Unit,
         onError    : (String) -> Unit
     ) {
@@ -147,7 +150,7 @@ class PurchaseViewModel @Inject constructor(
                     "items"             to items,
                     "note"              to note,
                     "montant_paye"      to montantPaye
-                ), draftId = draftId)
+                ), draftId = draftId, remise = remise)
                 onSuccess()
             } catch (e: Exception) {
                 onError(extractErrorMessage(e))
@@ -178,6 +181,8 @@ class PurchaseViewModel @Inject constructor(
         note       : String?,
         montantPaye : Double = 0.0,
         draftId    : Int? = null,
+        /** The supplier's remise as typed on the edited bon (docs/remise_plan.md). */
+        remise     : Remise.Typed,
         onSuccess  : () -> Unit,
         onError    : (String) -> Unit
     ) {
@@ -188,7 +193,7 @@ class PurchaseViewModel @Inject constructor(
                     "items"       to items,
                     "note"        to note,
                     "montant_paye" to montantPaye
-                ), draftId = draftId)
+                ), draftId = draftId, remise = remise)
                 onSuccess()
             } catch (e: Exception) {
                 onError(extractErrorMessage(e))            }

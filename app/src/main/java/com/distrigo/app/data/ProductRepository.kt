@@ -240,12 +240,15 @@ class ProductRepository(
         montant_paye = this.montant_paye,
         supplier_image_uri = this.supplier_image_uri,
         numero = this.numero,
-        reste = this.reste
+        reste = this.reste,
+        remise = this.remise,
+        remise_pct = this.remise_pct
     )
 
     private fun PriceHistoryEntity.toPriceHistory() = PriceHistory(
         unit_cost = this.unit_cost, date = this.date,
-        created_at = this.created_at, supplier_name = this.supplier_name
+        created_at = this.created_at, supplier_name = this.supplier_name,
+        purchase_order_id = this.purchase_order_id
     )
 
     private fun ChargementEntity.toChargement(items: List<ChargementItem>) = Chargement(
@@ -949,8 +952,12 @@ class ProductRepository(
      * price history or the balance recalculation throws, the rollback takes the delete with it and
      * the user's work is still there. "Deleted only after the purchase commits" is enforced by
      * SQLite rather than by callback ordering.
+     *
+     * [remise] — the supplier's remise on the whole bon, as typed (docs/remise_plan.md, R5): taken off the lines' total,
+     * which then is the net to pay. The lines keep the supplier's prices; the price history gets each line's net cost (D5).
+     * The business's « Remise maximale » is for sales only (owner, 2026-12-05): a supplier's remise is not a rep's choice.
      */
-    suspend fun createPurchaseOrder(order: Map<String, Any?>, draftId: Int? = null): Map<String, Any> {
+    suspend fun createPurchaseOrder(order: Map<String, Any?>, draftId: Int? = null, remise: Remise.Typed = Remise.Typed.NONE): Map<String, Any> {
         db.withTransaction {
             val supplierId = (order["supplier_id"] as Number).toInt()
             val date = order["date"] as? String ?: java.time.LocalDate.now().toString()
@@ -960,8 +967,12 @@ class ProductRepository(
             val itemsList = order["items"] as List<Map<String, Any?>>
 
             val now = java.time.Instant.now().toString()
-            val total = Amount.documentTotal(itemsList.map { Amount.lineTotal(it.lineQuantity(), (it["unit_cost"] as Number).toDouble()) })
-            requireDocumentAmounts(itemsList, "unit_cost", montantPaye, total)
+            val lineTotals = itemsList.map { Amount.lineTotal(it.lineQuantity(), (it["unit_cost"] as Number).toDouble()) }
+            val gross = Amount.documentTotal(lineTotals)
+            requireDocumentAmounts(itemsList, "unit_cost", montantPaye, gross)
+            val applied = requireRemise(remise, gross, maximum = null)
+            val total = Remise.net(gross, applied)
+            val unitNets = purchaseUnitNets(itemsList, lineTotals, applied.amount)
             val supplierEntity = supplierDao.getSupplierById(supplierId)
             val supplierName   = supplierEntity?.name
             val supplierImageUri = supplierEntity?.image_uri
@@ -971,14 +982,15 @@ class ProductRepository(
                     supplier_id = supplierId, date = date, total = total, status = "pending",
                     note = note, montant_paye = Amount.normalize(montantPaye), created_at = now,
                     supplier_name = supplierName,
-                    supplier_image_uri = supplierImageUri  // ← جديد
+                    supplier_image_uri = supplierImageUri,
+                    remise = applied.amount, remise_pct = applied.percent
                 )
             ).toInt()
 
             val itemEntities = mutableListOf<PurchaseOrderItemEntity>()
             val historyEntities = mutableListOf<PriceHistoryEntity>()
 
-            for (map in itemsList) {
+            for ((index, map) in itemsList.withIndex()) {
                 val productId = (map["product_id"] as Number).toInt()
                 val quantity = map.lineQuantity()
                 val unitCost = (map["unit_cost"] as Number).toDouble()
@@ -999,7 +1011,8 @@ class ProductRepository(
                 )
                 historyEntities.add(
                     PriceHistoryEntity(
-                        product_id = productId, unit_cost = unitCost,
+                        // What a unit really cost once the bon's remise is shared out (D5): the price the form suggests next
+                        product_id = productId, unit_cost = unitNets[index],
                         date = date, created_at = now, supplier_name = supplierName ?: "",
                         purchase_order_id = orderId
                     )
@@ -1022,13 +1035,20 @@ class ProductRepository(
             val supplierName = order.supplier_name ?: supplierDao.getSupplierById(order.supplier_id)?.name ?: "Fournisseur supprimé"
             val now = java.time.Instant.now().toString()
             val items = db.purchaseDao().getItemsForOrder(id).sortedBy { it.id }
+            // What each line really cost once the bon's remise is shared out (docs/remise_plan.md, D5), in the order the
+            // lines were written, as the bon's price history was: that is the cost the product and the stock get
+            val lineNets = Remise.lineNets(items.map { it.total_cost }, order.remise)
             val movementEntities = mutableListOf<StockMovementEntity>()
             // The cost each product's lines move, as the setting says now (FIN-04); a product on two lines averages
             // the second on top of the first, so stock and cost run through the bon here.
             val costMethod = CostMethod.fromKey(db.businessSettingsDao().costMethod())
             val running = mutableMapOf<Int, Pair<Double, Double>>()
 
-            for (item in items) {
+            for ((index, item) in items.withIndex()) {
+                // Without a remise, the line's own price and total, exactly as before remises existed
+                val discounted = order.remise > 0
+                val lineNet = if (discounted) lineNets[index] else item.total_cost
+                val unitNet = if (discounted) Remise.unitCost(lineNet, item.quantity) else item.unit_cost
                 // A product moved to the bin since the bon was made still receives its goods — the stock is real
                 // and comes back with the product. Only a product that no longer exists at all stops the receipt,
                 // rather than marking the bon received with its goods never counted.
@@ -1047,7 +1067,7 @@ class ProductRepository(
                 // The stock itself comes from the movement below.
 
                 val (stockBefore, costBefore) = running[item.product_id] ?: (product.stock to product.purchase_price)
-                val costAfter = costMethod.costAfter(stockBefore, costBefore, item.quantity, item.unit_cost)
+                val costAfter = costMethod.costAfter(stockBefore, costBefore, item.quantity, unitNet)
                 running[item.product_id] = (stockBefore + item.quantity) to costAfter
                 if (kotlin.math.abs(costAfter - costBefore) >= COST_EPSILON) {
                     productDao.updatePurchasePrice(item.product_id, costAfter)
@@ -1064,8 +1084,8 @@ class ProductRepository(
                     source_label = supplierName,
                     source_type  = "purchase_order",
                     source_id    = id,
-                    unit_price   = item.unit_cost,
-                    total_value  = item.total_cost,
+                    unit_price   = unitNet,
+                    total_value  = lineNet,
                     user_name    = userName,
                     note         = order.note,
                     created_at   = now
@@ -1083,8 +1103,11 @@ class ProductRepository(
      * price history or the balance recalculation throws, the rollback takes the delete with it and
      * the user's work is still there. "Deleted only after the purchase commits" is enforced by
      * SQLite rather than by callback ordering.
+     *
+     * [remise] — the supplier's remise as typed on the edited bon (docs/remise_plan.md): a percentage is taken of the new
+     * lines' total, an amount stays as it is and is refused when the new lines add up to less.
      */
-    suspend fun updatePurchaseOrder(id: Int, order: Map<String, Any?>, draftId: Int? = null): Map<String, Any> {
+    suspend fun updatePurchaseOrder(id: Int, order: Map<String, Any?>, draftId: Int? = null, remise: Remise.Typed = Remise.Typed.NONE): Map<String, Any> {
         db.withTransaction {
             val note = order["note"] as? String
             val montantPaye = (order["montant_paye"] as? Number)?.toDouble() ?: 0.0
@@ -1097,15 +1120,19 @@ class ProductRepository(
             if (existing.status == "received") refuse(R.string.error_bon_received_edit)
             val supplierName = existing.supplier_name ?: supplierDao.getSupplierById(existing.supplier_id)?.name ?: "Fournisseur supprimé"
 
-            val total = Amount.documentTotal(itemsList.map { Amount.lineTotal(it.lineQuantity(), (it["unit_cost"] as Number).toDouble()) })
-            requireDocumentAmounts(itemsList, "unit_cost", montantPaye, total)
+            val lineTotals = itemsList.map { Amount.lineTotal(it.lineQuantity(), (it["unit_cost"] as Number).toDouble()) }
+            val gross = Amount.documentTotal(lineTotals)
+            requireDocumentAmounts(itemsList, "unit_cost", montantPaye, gross)
+            val applied = requireRemise(remise, gross, maximum = null)
+            val total = Remise.net(gross, applied)
+            val unitNets = purchaseUnitNets(itemsList, lineTotals, applied.amount)
             db.purchaseDao().deleteItemsForOrder(id)
 
             val now = java.time.Instant.now().toString()
             val itemEntities = mutableListOf<PurchaseOrderItemEntity>()
             val historyEntities = mutableListOf<PriceHistoryEntity>()
 
-            for (map in itemsList) {
+            for ((index, map) in itemsList.withIndex()) {
                 val productId = (map["product_id"] as Number).toInt()
                 val quantity = map.lineQuantity()
                 val unitCost = (map["unit_cost"] as Number).toDouble()
@@ -1126,7 +1153,7 @@ class ProductRepository(
                 )
                 historyEntities.add(
                     PriceHistoryEntity(
-                        product_id = productId, unit_cost = unitCost,
+                        product_id = productId, unit_cost = unitNets[index],
                         date = existing.date, created_at = now, supplier_name = supplierName,
                         purchase_order_id = id
                     )
@@ -1137,7 +1164,7 @@ class ProductRepository(
             // Its prices replaced, as its lines are: an edit no longer adds a second copy of each (DB-01)
             db.purchaseDao().deletePriceHistoryForOrder(id)
             db.purchaseDao().insertPriceHistory(historyEntities)
-            db.purchaseDao().updateOrderFields(id, note, Amount.normalize(montantPaye), total)
+            db.purchaseDao().updateOrderFields(id, note, Amount.normalize(montantPaye), total, applied.amount, applied.percent)
 
             supplierDao.recomputeBalance(existing.supplier_id)
             draftId?.let { db.purchaseDraftDao().deleteById(it) }
@@ -1334,10 +1361,10 @@ class ProductRepository(
 
     /**
      * [typed] taken off lines adding up to [gross], or a refusal naming the rule it breaks (docs/remise_plan.md §5): the
-     * form says the same on its field; this is the check nothing gets past.
+     * form says the same on its field; this is the check nothing gets past. [maximum]: the business's « Remise maximale »
+     * for a sale, null for a purchase (a supplier's remise is not limited; owner, 2026-12-05).
      */
-    private suspend fun requireRemise(typed: Remise.Typed, gross: Double): Remise.Applied {
-        val maximum = db.businessSettingsDao().remiseMaxPct()
+    private fun requireRemise(typed: Remise.Typed, gross: Double, maximum: Double?): Remise.Applied {
         when (Remise.problem(typed, gross, maximum)) {
             Remise.Problem.NEGATIVE -> refuse(R.string.error_remise_negative)
             Remise.Problem.PERCENT_OVER_100 -> refuse(R.string.error_remise_percent_over_100, percentText("100"))
@@ -1347,6 +1374,15 @@ class ProductRepository(
         }
         return Remise.apply(typed, gross)
     }
+
+    /**
+     * A purchase's lines' unit costs once its [remise] is shared out over [lineTotals] (Remise.lineNets), in the lines' order:
+     * what the price history records (docs/remise_plan.md, D5). The receipt shares it the same way, over the lines as stored.
+     */
+    private fun purchaseUnitNets(items: List<Map<String, Any?>>, lineTotals: List<Double>, remise: Double): List<Double> =
+        Remise.lineNets(lineTotals, remise).mapIndexed { i, net ->
+            if (remise > 0) Remise.unitCost(net, items[i].lineQuantity()) else (items[i]["unit_cost"] as Number).toDouble()
+        }
 
     private fun requirePayment(amount: Double) {
         if (!(amount > 0)) refuse(R.string.error_amount_positive)
@@ -1365,7 +1401,7 @@ class ProductRepository(
             val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
             val now = java.time.Instant.now().toString()
             requireDocumentAmounts(items, "unit_price", montantPaye, gross)
-            val applied = requireRemise(remise, gross)
+            val applied = requireRemise(remise, gross, maximum = db.businessSettingsDao().remiseMaxPct())
             val total = Remise.net(gross, applied)
 
             // ── تحقق مسبق: فقط للبيع من الشاحنة (Tournée). A dépôt sale goes below zero only when
@@ -1458,7 +1494,7 @@ class ProductRepository(
             if (existing.client_id != clientId) refuse(R.string.error_vente_client_changed)
             val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
             requireDocumentAmounts(items, "unit_price", montantPaye, gross)
-            val applied = requireRemise(remise, gross)
+            val applied = requireRemise(remise, gross, maximum = db.businessSettingsDao().remiseMaxPct())
             val total = Remise.net(gross, applied)
 
             // عكس تأثير العناصر القديمة على المخزون — removing the sale's movements puts their

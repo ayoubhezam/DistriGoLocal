@@ -33,13 +33,15 @@ import com.distrigo.app.data.model.DraftSnapshot
 object PurchaseFingerprint {
 
     fun of(snapshot: DraftSnapshot): String =
-        of(snapshot.supplierId, snapshot.montantPaye, snapshot.note, snapshot.lines)
+        of(snapshot.supplierId, snapshot.montantPaye, snapshot.note, snapshot.lines, snapshot.remiseInput to snapshot.remiseIsPct)
 
     fun of(
         supplierId : Int?,
         montantPaye: String,
         note       : String,
-        lines      : List<DraftLine>
+        lines      : List<DraftLine>,
+        /** The remise field and whether it is a %: see Remise.inputOf for a saved bon's. */
+        remise     : Pair<String, Boolean> = "" to false
     ): String {
         val canonical = buildString {
             append(supplierId ?: -1).append('|')
@@ -58,6 +60,12 @@ object PurchaseFingerprint {
                 append(l.unite_par_colis).append(',')
                 append(l.has_expiry).append(',')
                 append(l.expiry_date.orEmpty()).append(';')
+            }
+            // Only when there is one (docs/remise_plan.md): a bon or a draft without a remise keeps the fingerprint it
+            // had before remises existed, so no Brouillon reads as changed after the update
+            val remiseValue = remise.first.toDoubleOrNull() ?: 0.0
+            if (remiseValue != 0.0) {
+                append("|remise:").append(DraftFingerprint.num(remiseValue)).append(if (remise.second) "%" else "DA")
             }
         }
         return DraftFingerprint.of(canonical)
