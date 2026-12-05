@@ -90,6 +90,7 @@ import com.distrigo.app.ui.common.ProductCountAndFilters
 import com.distrigo.app.ui.common.PickerCartButton
 import com.distrigo.app.ui.common.ProductPickerGrid
 import com.distrigo.app.ui.common.keepPlace
+import com.distrigo.app.ui.common.PickerViewSwitch
 import com.distrigo.app.ui.purchases.PurchaseGridCard
 import com.distrigo.app.data.model.Product
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -617,6 +618,8 @@ fun NavGraphBuilder.purchaseFormGraph(
                             .padding(horizontal = DsSpacing.lg)
                             .padding(top = DsSpacing.md)
                     ) {
+                        // This bon's view, beside the scanner (docs/product_grid_plan.md, G-D4 and §5)
+                        PickerViewSwitch(isGrid = session.productGrid, onGridChange = { keepPlace(it, step2ListState, step2GridState); session.productGrid = it })
                         DsCompactSearchAction(
                             icon               = Icons.Default.QrCodeScanner,
                             contentDescription = stringResource(R.string.common_cd_scan_barcode),
@@ -631,10 +634,7 @@ fun NavGraphBuilder.purchaseFormGraph(
                     ProductCountAndFilters(
                         count         = productCount,
                         filtersActive = filters.isActive,
-                        onOpenFilters = { showFilterSheet = true },
-                        // This bon's view (docs/product_grid_plan.md, G-D4)
-                        isGrid        = session.productGrid,
-                        onGridChange  = { keepPlace(it, step2ListState, step2GridState); session.productGrid = it }
+                        onOpenFilters = { showFilterSheet = true }
                     ) {
                         Spacer(Modifier.width(DsSpacing.sm))
                         Step2Chip(

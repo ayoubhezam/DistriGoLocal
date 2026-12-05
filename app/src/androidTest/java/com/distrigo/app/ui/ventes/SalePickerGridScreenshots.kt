@@ -41,6 +41,7 @@ import com.distrigo.app.ui.common.DsCompactSearchAction
 import com.distrigo.app.ui.common.DsCompactSearchField
 import com.distrigo.app.ui.common.Packshots
 import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.PickerViewSwitch
 import com.distrigo.app.ui.common.ProductPickerGrid
 import com.distrigo.app.ui.designsystem.DsColors
 import com.distrigo.app.ui.designsystem.DsSpacing
@@ -59,7 +60,7 @@ import java.util.Locale
 
 /**
  * G2 of the product grid (docs/product_grid_plan.md): step 02 of a dépôt sale and of a van sale in grid view, and the
- * count row's list / grid switch, drawn in French and in Arabic (right to left) at the M34's width (360 dp) and saved for
+ * list / grid switch beside the scanner (§5, choice B), drawn in French and in Arabic (right to left) at the M34's width (360 dp) and saved for
  * a human to look at: `Android/data/com.distrigo.app/files/sale-grid-shots/<lang>-<scene>.png`.
  *
  * The screen's own pieces — its top bar, search box, count row, the pickers' grid and their cards — laid out as the form
@@ -101,7 +102,7 @@ class SalePickerGridScreenshots {
     /** In the sale already: the water and the coffee. */
     private val inCart = setOf(2, 5)
 
-    private enum class Scene { DEPOT_GRID, TOURNEE_GRID, COUNT_ROW }
+    private enum class Scene { DEPOT_GRID, TOURNEE_GRID, DEPOT_LIST_HEADER }
 
     /** Step 02 as the form lays it out: its top bar, the search, the count row, then the grid. */
     @Composable
@@ -124,9 +125,10 @@ class SalePickerGridScreenshots {
                 placeholder   = stringResource(R.string.common_search_product),
                 modifier      = Modifier.padding(horizontal = DsSpacing.lg).padding(top = DsSpacing.md)
             ) {
+                PickerViewSwitch(isGrid = grid, onGridChange = {})
                 DsCompactSearchAction(Icons.Default.QrCodeScanner, stringResource(R.string.common_cd_scan_barcode), DsColors.PrimaryDark, onClick = {})
             }
-            ProductCountAndFilters(count = items.size, filtersActive = false, onOpenFilters = {}, isGrid = grid, onGridChange = {})
+            ProductCountAndFilters(count = items.size, filtersActive = false, onOpenFilters = {})
             if (grid) {
                 ProductPickerGrid(
                     products       = paged,
@@ -147,11 +149,8 @@ class SalePickerGridScreenshots {
                 Scene.TOURNEE_GRID -> Step02(stringResource(R.string.tournees_sale_title, 12), grid = true, items = products.filter { it.camion_stock > 0 }) { p ->
                     TourneeSaleGridCard(p, inCart = p.id in inCart, onAdd = {}, onRemove = {})
                 }
-                Scene.COUNT_ROW -> Column(Modifier.width(360.dp)) {
-                    // The switch in the count row: list, then grid
-                    ProductCountAndFilters(count = 128, filtersActive = false, onOpenFilters = {}, isGrid = false, onGridChange = {})
-                    ProductCountAndFilters(count = 128, filtersActive = true, onOpenFilters = {}, isGrid = true, onGridChange = {})
-                }
+                // The header in list view: the switch beside the scanner, list shown
+                Scene.DEPOT_LIST_HEADER -> Step02(stringResource(R.string.dashboard_sale_depot), grid = false, items = products) {}
             }
         }
     }

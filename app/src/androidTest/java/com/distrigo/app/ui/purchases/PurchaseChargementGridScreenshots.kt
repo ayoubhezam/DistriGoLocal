@@ -43,8 +43,7 @@ import com.distrigo.app.data.model.Product
 import com.distrigo.app.ui.chargements.ChargementGridCard
 import com.distrigo.app.ui.common.DsCompactSearchAction
 import com.distrigo.app.ui.common.DsCompactSearchField
-import com.distrigo.app.ui.common.ListGridToggle
-import com.distrigo.app.ui.common.Step2ChipHeight
+import com.distrigo.app.ui.common.PickerViewSwitch
 import com.distrigo.app.ui.common.Packshots
 import com.distrigo.app.ui.common.ProductCountAndFilters
 import com.distrigo.app.ui.common.ProductPickerGrid
@@ -65,8 +64,8 @@ import java.io.File
 import java.util.Locale
 
 /**
- * G3 of the product grid (docs/product_grid_plan.md): a bon's step 02 and a chargement's product step in grid view, and
- * the list / grid switch beside « Filtres » in every row it is in, drawn in French and in Arabic (right to left) at the
+ * G3 of the product grid (docs/product_grid_plan.md): a bon's step 02 and a chargement's product step in grid view, the
+ * switch beside the scanner (§5, choice B), and its height beside « Filtres », drawn in French and in Arabic (right to left) at the
  * M34's width (360 dp) and saved for a human to look at: `Android/data/com.distrigo.app/files/achat-chargement-grid-shots/`.
  *
  * The screens' own pieces laid out as the forms lay them out; made-up products and supplier. Nothing of the app's data
@@ -108,21 +107,17 @@ class PurchaseChargementGridScreenshots {
     /** In the selection already: the water and the coffee. */
     private val inCart = setOf(3, 5)
 
-    /**
-     * The last is a mock-up, not the app: the switch beside the scanner instead of in the count row — the plan's fallback
-     * (docs/product_grid_plan.md §5), drawn for the owner to compare where the French count row is short of room.
-     */
-    private enum class Scene { ACHATS_GRID, CHARGEMENT_GRID, SWITCH_HEIGHTS, MOCKUP_SWITCH_IN_SEARCH }
+    private enum class Scene { ACHATS_GRID, CHARGEMENT_GRID, SWITCH_HEIGHTS }
 
     @Composable
-    private fun SearchField(top: Boolean, withSwitch: Boolean = false) {
+    private fun SearchField(top: Boolean, grid: Boolean = true) {
         DsCompactSearchField(
             value         = "",
             onValueChange = {},
             placeholder   = stringResource(R.string.common_search_product),
             modifier      = Modifier.padding(horizontal = DsSpacing.lg).let { if (top) it.padding(top = DsSpacing.md) else it }
         ) {
-            if (withSwitch) Box(Modifier.height(Step2ChipHeight)) { ListGridToggle(isGrid = true, onGridChange = {}) }
+            PickerViewSwitch(isGrid = grid, onGridChange = {})
             DsCompactSearchAction(Icons.Default.QrCodeScanner, stringResource(R.string.common_cd_scan_barcode), DsColors.PrimaryDark, onClick = {})
         }
     }
@@ -148,7 +143,7 @@ class PurchaseChargementGridScreenshots {
         Box(Modifier.fillMaxSize().background(DsColors.SurfaceMuted).padding(top = 24.dp)) {
             Column(Modifier.width(360.dp).fillMaxHeight()) {
                 when (scene) {
-                    // As PurchaseFormNavGraph's step 02: its header, the search, count · switch · Filtres · Nouveau produit
+                    // As PurchaseFormNavGraph's step 02: its header, the search with the switch, count · Filtres · Nouveau produit
                     Scene.ACHATS_GRID -> {
                         DsTopAppBar(
                             title         = stringResource(R.string.purchases_new_title),
@@ -161,26 +156,10 @@ class PurchaseChargementGridScreenshots {
                         }
                         HorizontalDivider(color = DsColors.Border, thickness = 1.dp)
                         SearchField(top = true)
-                        ProductCountAndFilters(count = products.size, filtersActive = false, onOpenFilters = {}, isGrid = true, onGridChange = {}) { NouveauProduit() }
-                        Grid { p -> PurchaseGridCard(p, inCart = p.id in inCart, onAdd = {}, onRemove = {}) }
-                    }
-                    // The mock-up: Achats with the switch beside the scanner, the count row as before G3
-                    Scene.MOCKUP_SWITCH_IN_SEARCH -> {
-                        DsTopAppBar(
-                            title         = stringResource(R.string.purchases_new_title),
-                            subtitle      = "Laiterie Soummam",
-                            subtitleColor = DsColors.Primary,
-                            leading       = DsTopBarLeading.Back({})
-                        ) {
-                            DsStepBadge(stringResource(R.string.common_step_products), 2, 3)
-                            Spacer(Modifier.width(DsSpacing.xs))
-                        }
-                        HorizontalDivider(color = DsColors.Border, thickness = 1.dp)
-                        SearchField(top = true, withSwitch = true)
                         ProductCountAndFilters(count = products.size, filtersActive = false, onOpenFilters = {}) { NouveauProduit() }
                         Grid { p -> PurchaseGridCard(p, inCart = p.id in inCart, onAdd = {}, onRemove = {}) }
                     }
-                    // As ChargementNavHost's product step: its top bar, the search, count · switch (no filters there)
+                    // As ChargementNavHost's product step: its top bar, the search with the switch
                     Scene.CHARGEMENT_GRID -> {
                         DsTopAppBar(
                             title         = stringResource(R.string.chargements_title),
@@ -188,19 +167,17 @@ class PurchaseChargementGridScreenshots {
                             leading       = DsTopBarLeading.Back({})
                         )
                         SearchField(top = false)
-                        ProductCountAndFilters(count = products.size, filtersActive = false, onOpenFilters = null, isGrid = true, onGridChange = {})
+                        Spacer(Modifier.height(DsSpacing.sm))
                         Grid { p -> ChargementGridCard(p, inCart = p.id in inCart, onAdd = {}, onRemove = {}) }
                     }
-                    // The switch beside « Filtres » in each row it is in, list then grid
+                    // The switch at « Filtres »' height: Produits' row, then a picker's search box over its count row
                     Scene.SWITCH_HEIGHTS -> {
                         ProductListControls(count = 128, isGrid = false, onGridChange = {}, sortActive = false, onSort = {}, filtersActive = false, onFilters = {})
                         Spacer(Modifier.height(DsSpacing.md))
                         ProductListControls(count = 128, isGrid = true, onGridChange = {}, sortActive = false, onSort = {}, filtersActive = true, onFilters = {})
                         Spacer(Modifier.height(DsSpacing.md))
-                        ProductCountAndFilters(count = 128, filtersActive = false, onOpenFilters = {}, isGrid = false, onGridChange = {})
-                        ProductCountAndFilters(count = 128, filtersActive = true, onOpenFilters = {}, isGrid = true, onGridChange = {})
-                        ProductCountAndFilters(count = 128, filtersActive = false, onOpenFilters = {}, isGrid = false, onGridChange = {}) { NouveauProduit() }
-                        ProductCountAndFilters(count = 128, filtersActive = false, onOpenFilters = null, isGrid = true, onGridChange = {})
+                        SearchField(top = false, grid = false)
+                        ProductCountAndFilters(count = 128, filtersActive = false, onOpenFilters = {}) { NouveauProduit() }
                     }
                 }
             }

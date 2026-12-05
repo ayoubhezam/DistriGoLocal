@@ -2,8 +2,8 @@
 
 **Status:** plan approved by the owner on 2026-12-05, with G-D1–G-D5 below. Built in phases G1–G3; each phase stops for the
 owner's OK before the next. G1, G2 and G3 done 2026-12-05 (G2 also fixed the long press on Produits' grid cards; G3 made
-the switch the « Filtres » chip's height wherever it is, owner's request). Open: §5 — in French on a 360 dp phone the Achats
-count shrinks to « … »; the owner chooses between the switch in the count row (built) and beside the scanner (mock-up).
+the switch the « Filtres » chip's height wherever it is, owner's request). §5 settled 2026-12-05: on the four pickers the
+switch sits in the search box beside the scanner (choice B); Produits and Stock Camion keep it beside « Filtres ». In 1.0.4.
 
 Paths are relative to `app/src/main/java/com/distrigo/app/`.
 
@@ -46,18 +46,20 @@ Reused, not rebuilt: the card is `ProductGridCard` and the switch is the one in 
   and follows a change at once.
 - Paramètres › Préférences › « Vue par défaut des produits », after « Langue »: a Liste / Grille dialog.
 
-**G2 — Ventes (dépôt) and Tournée ventes.** The switch in the count row, `[N produits] … [≡|⊞] [Filtres]`. The card:
+**G2 — Ventes (dépôt) and Tournée ventes.** The switch in the count row, `[N produits] … [≡|⊞] [Filtres]` (moved beside
+the scanner by §5's choice B). The card:
 the sale price; dépôt sale « Dépôt » and « Camion » stock as the list shows them, « Rupture » in red and a grey + when
 strict stock leaves the dépôt none; tournée sale, camion stock. Adding follows the list's rules.
 
 **G3 — Achats and Chargements.** Achats: the purchase price, the stock red below the minimum with the « ! », the line
-priced at the supplier's last price as now. Chargements: « Dépôt » and « Camion », no price, and a count row
-`[N produits] … [≡|⊞]` under the search box.
+priced at the supplier's last price as now. Chargements: « Dépôt » and « Camion », no price (with choice B, the switch
+beside the scanner and no count row).
 
 Each phase: screenshots in French and Arabic, the tests, commit and push. No database change.
 
-## 5. Risk
+## 5. Risk, and the owner's choice
 
-On a 360 dp phone (the M34) the Achats row holds the count, « Filtres » and « Nouveau produit »; the switch squeezes it
-and the count is what shortens. If it is cut too far, the switch moves to the search box beside the scanner, on every
-picker alike.
+On a 360 dp phone (the M34) the Achats row holds the count, « Filtres » and « Nouveau produit »; the switch squeezed it,
+and in French the count shrank to « … » (G3's screenshots). The owner chose B (2026-12-05): on all four pickers the switch
+is in the search box beside the scanner (`PickerViewSwitch`, the pickers' « Filtres » height), and the count row is as it
+was before the grid. Produits and Stock Camion keep the switch beside « Filtres », at its height.

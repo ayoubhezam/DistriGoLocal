@@ -38,7 +38,7 @@ import com.distrigo.app.ui.chargements.ChargementCartRow
 import com.distrigo.app.ui.chargements.ChargementFormSessionViewModel
 import com.distrigo.app.ui.chargements.ChargementViewModel
 import com.distrigo.app.ui.common.formatQty
-import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.PickerViewSwitch
 import com.distrigo.app.ui.common.ProductPickerGrid
 import com.distrigo.app.ui.common.keepPlace
 import com.distrigo.app.ui.chargements.ChargementGridCard
@@ -96,7 +96,6 @@ fun ChargementNavHost(
             // Paged from the database, cached on the session — see PagedProductList.
             val pagedProducts = session.productList.items.collectAsLazyPagingItems()
             val cartItems by session.formCartItems.collectAsStateWithLifecycle()
-            val productCount by session.productList.count.collectAsStateWithLifecycle()
             val search = session.productSearch
             // The scanner, as in the sale forms: what it reads goes in the search, which matches barcodes.
             var showScanner by remember { mutableStateOf(false) }
@@ -139,12 +138,17 @@ fun ChargementNavHost(
                 // Outside the list, not its first item: a search box that scrolls away is gone
                 // exactly when a long list makes it useful. Fixed here, as Stock Camion and the
                 // tournée detail already have theirs, so only the products move.
+                // Both views' places, so a switch keeps the product at the top (docs/product_grid_plan.md)
+                val productListState = rememberLazyListState()
+                val productGridState = rememberLazyGridState()
                 DsCompactSearchField(
                     value         = search,
                     onValueChange = { session.productSearch = it },
                     placeholder   = stringResource(R.string.common_search_product),
                     modifier      = Modifier.padding(horizontal = DsSpacing.lg)
                 ) {
+                    // This chargement's view, beside the scanner (docs/product_grid_plan.md, G-D4 and §5)
+                    PickerViewSwitch(isGrid = session.productGrid, onGridChange = { keepPlace(it, productListState, productGridState); session.productGrid = it })
                     com.distrigo.app.ui.common.DsCompactSearchAction(
                         icon = Icons.Default.QrCodeScanner, contentDescription = stringResource(R.string.common_cd_scan_barcode),
                         tint = DsColors.PrimaryDark, onClick = { showScanner = true }
@@ -161,18 +165,7 @@ fun ChargementNavHost(
                 fun removeFromCart(product: Product) =
                     session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
 
-                // The count and the list / grid switch; no filters here. Both views' places, so a switch keeps the
-                // product at the top.
-                val productListState = rememberLazyListState()
-                val productGridState = rememberLazyGridState()
-                ProductCountAndFilters(
-                    count         = productCount,
-                    filtersActive = false,
-                    onOpenFilters = null,
-                    // This chargement's view (docs/product_grid_plan.md, G-D4)
-                    isGrid        = session.productGrid,
-                    onGridChange  = { keepPlace(it, productListState, productGridState); session.productGrid = it }
-                )
+                Spacer(Modifier.height(DsSpacing.sm))
 
                 if (!session.productGrid) {
                 ScrollToTopBox(productListState, Modifier.weight(1f), ScrollTopClearance.Edge) {

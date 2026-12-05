@@ -69,6 +69,7 @@ import com.distrigo.app.ui.common.ProductCountAndFilters
 import com.distrigo.app.ui.common.PickerCartButton
 import com.distrigo.app.ui.common.ProductPickerGrid
 import com.distrigo.app.ui.common.keepPlace
+import com.distrigo.app.ui.common.PickerViewSwitch
 import com.distrigo.app.data.model.Product
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.distrigo.app.ui.common.ActiveProductFilterChips
@@ -310,12 +311,17 @@ fun NavGraphBuilder.venteFormGraph(
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxSize()) {
+                            // Both views' places, so a switch keeps the product at the top (docs/product_grid_plan.md)
+                            val productListState = rememberLazyListState()
+                            val productGridState = rememberLazyGridState()
                             DsCompactSearchField(
                                 value         = search,
                                 onValueChange = { picker.search = it },
                                 placeholder   = stringResource(R.string.common_search_product),
                                 modifier      = Modifier.padding(horizontal = DsSpacing.lg).padding(top = DsSpacing.md)
                             ) {
+                                // This sale's view, beside the scanner (docs/product_grid_plan.md, G-D4 and §5)
+                                PickerViewSwitch(isGrid = picker.grid, onGridChange = { keepPlace(it, productListState, productGridState); picker.grid = it })
                                 DsCompactSearchAction(
                                     icon               = Icons.Default.QrCodeScanner,
                                     contentDescription = stringResource(R.string.common_cd_scan_barcode),
@@ -325,16 +331,10 @@ fun NavGraphBuilder.venteFormGraph(
                             }
 
                             // Achats' count / Filtres row and chips: one tool across the three step 02s.
-                            // Both views' places, so a switch keeps the product at the top (docs/product_grid_plan.md)
-                            val productListState = rememberLazyListState()
-                            val productGridState = rememberLazyGridState()
                             ProductCountAndFilters(
                                 count         = productCount,
                                 filtersActive = filters.isActive,
-                                onOpenFilters = { showFilterSheet = true },
-                                // This sale's view (docs/product_grid_plan.md, G-D4)
-                                isGrid        = picker.grid,
-                                onGridChange  = { keepPlace(it, productListState, productGridState); picker.grid = it }
+                                onOpenFilters = { showFilterSheet = true }
                             )
                             ActiveProductFilterChips(
                                 productFilterChips(LocalContext.current.resources, filters, categories, sousCategories, marques, filterSuppliers, stringResource(R.string.common_label_sale_price), money),

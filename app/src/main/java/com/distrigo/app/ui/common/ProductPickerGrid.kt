@@ -80,6 +80,15 @@ internal fun ProductPickerGrid(
 }
 
 /**
+ * A picker's list / grid switch, in its search box beside the scanner (docs/product_grid_plan.md §5, the owner's choice B,
+ * 2026-12-05): the count row keeps its room for the count. As tall as the pickers' « Filtres » chip.
+ */
+@Composable
+internal fun PickerViewSwitch(isGrid: Boolean, onGridChange: (Boolean) -> Unit) {
+    Box(Modifier.height(Step2ChipHeight)) { ListGridToggle(isGrid = isGrid, onGridChange = onGridChange) }
+}
+
+/**
  * A picker's switch to [toGrid], keeping the place: the product at the top of the list is at the top of the grid, and
  * back. Each view keeps its own scroll state, so the one about to show is moved before it is drawn.
  */

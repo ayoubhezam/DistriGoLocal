@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -122,19 +121,14 @@ internal fun Step2Chip(
 internal fun ProductCountAndFilters(
     count         : Int?,
     filtersActive : Boolean,
-    /** Null where the list has no filters (Chargements): no « Filtres » chip. */
-    onOpenFilters : (() -> Unit)?,
+    onOpenFilters : () -> Unit,
     modifier      : Modifier = Modifier,
     /** What the count is of — "produit(s)", or the inventory's "à inventorier". */
     countLabel    : String? = null,
-    /** The list / grid switch, before « Filtres », for a picker that has both views (docs/product_grid_plan.md); null, none. */
-    isGrid        : Boolean? = null,
-    onGridChange  : (Boolean) -> Unit = {},
     trailing      : @Composable () -> Unit = {},
 ) {
     Row(
-        // As tall as its chips, which the list / grid switch then fills
-        modifier          = modifier.fillMaxWidth().padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md).height(IntrinsicSize.Min),
+        modifier          = modifier.fillMaxWidth().padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -147,11 +141,7 @@ internal fun ProductCountAndFilters(
             )
         }
         Spacer(Modifier.width(DsSpacing.sm))
-        if (isGrid != null) {
-            ListGridToggle(isGrid = isGrid, onGridChange = onGridChange)
-        }
-        if (isGrid != null && onOpenFilters != null) Spacer(Modifier.width(DsSpacing.sm))
-        if (onOpenFilters != null) Step2Chip(
+        Step2Chip(
             icon      = Icons.Default.FilterList,
             label     = stringResource(R.string.common_label_filters),
             // Blue with a dot once it narrows anything, as the Produits button is. Not "Filtres · 2":
@@ -265,8 +255,9 @@ internal fun ActiveProductFilterChips(
  * The list / grid switch: Produits' and Stock Camion's, and the form pickers' (docs/product_grid_plan.md). The view shown
  * is the half filled dark blue.
  *
- * As tall as the « Filtres » chip beside it (owner, 2026-12-05): it fills its row's height, and its row is as tall as its
- * tallest chip (`Modifier.height(IntrinsicSize.Min)` on the row), which the switch's own icons never exceed.
+ * As tall as the « Filtres » chip (owner, 2026-12-05): it fills the height it is given — Produits' row, as tall as its
+ * tallest chip (`Modifier.height(IntrinsicSize.Min)`), or a picker's search box ([PickerViewSwitch]) — which its own icons
+ * never exceed.
  */
 @Composable
 internal fun ListGridToggle(isGrid: Boolean, onGridChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
