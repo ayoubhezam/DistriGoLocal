@@ -66,6 +66,10 @@ import com.distrigo.app.ui.common.DsCompactSearchAction
 import com.distrigo.app.ui.common.searchProducts
 import com.distrigo.app.ui.format.LocalMoneyFormatter
 import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.PickerCartButton
+import com.distrigo.app.ui.common.ProductPickerGrid
+import com.distrigo.app.data.model.Product
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.distrigo.app.ui.common.ActiveProductFilterChips
 import com.distrigo.app.ui.common.productFilterChips
 import androidx.compose.ui.text.buildAnnotatedString
@@ -323,7 +327,10 @@ fun NavGraphBuilder.venteFormGraph(
                             ProductCountAndFilters(
                                 count         = productCount,
                                 filtersActive = filters.isActive,
-                                onOpenFilters = { showFilterSheet = true }
+                                onOpenFilters = { showFilterSheet = true },
+                                // This sale's view (docs/product_grid_plan.md, G-D4)
+                                isGrid        = picker.grid,
+                                onGridChange  = { picker.grid = it }
                             )
                             ActiveProductFilterChips(
                                 productFilterChips(LocalContext.current.resources, filters, categories, sousCategories, marques, filterSuppliers, stringResource(R.string.common_label_sale_price), money),
@@ -343,6 +350,29 @@ fun NavGraphBuilder.venteFormGraph(
                                 )
                             }
 
+                            // One add and one remove, for the list and the grid (docs/product_grid_plan.md).
+                            // Strict stock: a product the dépôt has none of cannot start a line. A camion
+                            // sale being edited is capped by the camion instead.
+                            fun isDepotEmpty(product: Product) = editSource != "camion" &&
+                                (stockPolicy.depotCap(product)?.let { it <= 0.0 } ?: false)
+                            fun addToCart(product: Product) {
+                                // Read live, not from this frame: a second tap before the screen redraws adds nothing
+                                val items = session.formCartItems.value
+                                if (items.any { it.product.id == product.id }) return
+                                // Strict stock: a first line of 1 unless the dépôt holds less than one (half a carton).
+                                val cap = if (editSource == "camion") null else stockPolicy.depotCap(product)
+                                session.setFormCartItems(
+                                    items + VenteCartItem(
+                                        product   = product,
+                                        quantity  = Quantity.firstLine(product.unit_type, cap),
+                                        unitPrice = product.selling_price
+                                    )
+                                )
+                            }
+                            fun removeFromCart(product: Product) =
+                                session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
+
+                            if (!picker.grid) {
                             val productListState = rememberLazyListState()
                             ScrollToTopBox(productListState, Modifier, ScrollTopClearance.Edge) {
                             LazyColumn(
@@ -357,10 +387,7 @@ fun NavGraphBuilder.venteFormGraph(
                                 items(count = pagedProducts.itemCount, key = pagedProducts.itemKey { it.id }) { index ->
                                     val product = pagedProducts[index] ?: return@items
                                     val isInCart = cartItems.any { it.product.id == product.id }
-                                    // Strict stock: a product the dépôt has none of cannot start a
-                                    // line. A camion sale being edited is capped by the camion instead.
-                                    val depotEmpty = editSource != "camion" &&
-                                        (stockPolicy.depotCap(product)?.let { it <= 0.0 } ?: false)
+                                    val depotEmpty = isDepotEmpty(product)
 
                                     Row(
                                         modifier = Modifier
@@ -426,42 +453,33 @@ fun NavGraphBuilder.venteFormGraph(
 
                                         Spacer(Modifier.width(DsSpacing.sm))
 
-                                        if (!isInCart) {
-                                            IconButton(
-                                                onClick = {
-                                                    // Strict stock: a first line of 1 unless the
-                                                    // dépôt holds less than one (half a carton).
-                                                    val cap = if (editSource == "camion") null else stockPolicy.depotCap(product)
-                                                    session.setFormCartItems(
-                                                        cartItems + VenteCartItem(
-                                                            product   = product,
-                                                            quantity  = Quantity.firstLine(product.unit_type, cap),
-                                                            unitPrice = product.selling_price
-                                                        )
-                                                    )
-                                                },
-                                                enabled  = !depotEmpty,
-                                                modifier = Modifier.size(40.dp).clip(DsShapes.medium)
-                                                    .background(if (depotEmpty) DsColors.SurfaceSunken else DsColors.PrimaryDark)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.AddShoppingCart,
-                                                    contentDescription = stringResource(if (depotEmpty) R.string.common_stock_out else R.string.common_cd_add_to_cart),
-                                                    tint     = if (depotEmpty) DsColors.TextTertiary else Color.White,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = { session.setFormCartItems(cartItems.filter { it.product.id != product.id }) },
-                                                modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.SuccessLight)
-                                            ) {
-                                                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_cd_added), tint = DsColors.Success, modifier = Modifier.size(20.dp))
-                                            }
-                                        }
+                                        PickerCartButton(
+                                            inCart   = isInCart,
+                                            onAdd    = { addToCart(product) },
+                                            onRemove = { removeFromCart(product) },
+                                            enabled  = !depotEmpty
+                                        )
                                     }
                                 }
                             }
+                            }
+                            } else {
+                                val productGridState = rememberLazyGridState()
+                                ScrollToTopBox(productGridState, Modifier, ScrollTopClearance.Edge) {
+                                    ProductPickerGrid(
+                                        products       = pagedProducts,
+                                        state          = productGridState,
+                                        contentPadding = PaddingValues(start = DsSpacing.lg, end = DsSpacing.lg, top = DsSpacing.xs, bottom = 80.dp),
+                                    ) { product ->
+                                        DepotSaleGridCard(
+                                            product    = product,
+                                            inCart     = cartItems.any { it.product.id == product.id },
+                                            depotEmpty = isDepotEmpty(product),
+                                            onAdd      = { addToCart(product) },
+                                            onRemove   = { removeFromCart(product) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

@@ -124,6 +124,9 @@ internal fun ProductCountAndFilters(
     modifier      : Modifier = Modifier,
     /** What the count is of — "produit(s)", or the inventory's "à inventorier". */
     countLabel    : String? = null,
+    /** The list / grid switch, before « Filtres », for a picker that has both views (docs/product_grid_plan.md); null, none. */
+    isGrid        : Boolean? = null,
+    onGridChange  : (Boolean) -> Unit = {},
     trailing      : @Composable () -> Unit = {},
 ) {
     Row(
@@ -140,6 +143,10 @@ internal fun ProductCountAndFilters(
             )
         }
         Spacer(Modifier.width(DsSpacing.sm))
+        if (isGrid != null) {
+            ListGridToggle(isGrid = isGrid, onGridChange = onGridChange)
+            Spacer(Modifier.width(DsSpacing.sm))
+        }
         Step2Chip(
             icon      = Icons.Default.FilterList,
             label     = stringResource(R.string.common_label_filters),

@@ -38,18 +38,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import com.distrigo.app.data.display.ProductViewStore
 
 @HiltViewModel
 class VenteViewModel @Inject constructor(
     private val repository: ProductRepository,
-    private val draftRepository: VenteDraftRepository
+    private val draftRepository: VenteDraftRepository,
+    productViews: ProductViewStore,
 ) : ViewModel() {
 
     /**
      * Step 02 of a dépôt sale: the products, searched and filtered. Held here, for the section the
      * form opens from, so its cached pages are there on a sale's first frame — see ProductPicker.
      */
-    val saleProducts = ProductPicker(viewModelScope, repository) { filters, search ->
+    val saleProducts = ProductPicker(viewModelScope, repository, productViews) { filters, search ->
         filters.toListQuery(search, priceColumn = PriceColumn.SELLING)
     }
 

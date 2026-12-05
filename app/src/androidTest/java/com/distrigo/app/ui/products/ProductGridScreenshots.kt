@@ -3,8 +3,6 @@ package com.distrigo.app.ui.products
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,8 +50,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.R
 import com.distrigo.app.data.display.ProductView
-import com.distrigo.app.data.image.ImageStore
 import com.distrigo.app.data.model.Product
+import com.distrigo.app.ui.common.Packshots
 import com.distrigo.app.ui.common.formatQty
 import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
@@ -67,7 +65,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 
@@ -103,19 +100,7 @@ class ProductGridScreenshots {
         res.updateConfiguration(Configuration(res.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }, res.displayMetrics)
     }
 
-    /** A packshot stand-in: a coloured pack with its name on it, kept as the app keeps any photo. */
-    private fun photo(label: String, color: Int): String? {
-        val bitmap = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888)
-        Canvas(bitmap).apply {
-            drawColor(android.graphics.Color.WHITE)
-            drawRoundRect(60f, 40f, 240f, 360f, 24f, 24f, Paint().apply { this.color = color })
-            drawText(label, 150f, 210f, Paint().apply {
-                this.color = android.graphics.Color.WHITE; textSize = 40f; textAlign = Paint.Align.CENTER; isFakeBoldText = true
-            })
-        }
-        val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-        return ImageStore.put(target, jpeg)
-    }
+    private fun photo(label: String, color: Int): String? = Packshots.put(target, label, color)
 
     private fun product(
         id: Int, name: String, category: String, sale: Double, cost: Double, stock: Double, camion: Double,

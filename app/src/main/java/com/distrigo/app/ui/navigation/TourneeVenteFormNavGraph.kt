@@ -66,6 +66,11 @@ import com.distrigo.app.ui.common.DsCompactSearchField
 import com.distrigo.app.ui.common.DsCompactSearchAction
 import com.distrigo.app.ui.format.LocalMoneyFormatter
 import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.PickerCartButton
+import com.distrigo.app.ui.common.ProductPickerGrid
+import com.distrigo.app.data.model.Product
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.distrigo.app.ui.tournees.TourneeSaleGridCard
 import com.distrigo.app.ui.common.ActiveProductFilterChips
 import com.distrigo.app.ui.common.productFilterChips
 import androidx.compose.ui.text.buildAnnotatedString
@@ -282,7 +287,10 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                             ProductCountAndFilters(
                                 count         = productCount,
                                 filtersActive = filters.isActive,
-                                onOpenFilters = { showFilterSheet = true }
+                                onOpenFilters = { showFilterSheet = true },
+                                // This sale's view (docs/product_grid_plan.md, G-D4)
+                                isGrid        = picker.grid,
+                                onGridChange  = { picker.grid = it }
                             )
                             ActiveProductFilterChips(
                                 productFilterChips(LocalContext.current.resources, filters, categories, sousCategories, marques, filterSuppliers, stringResource(R.string.common_label_sale_price), money),
@@ -304,6 +312,24 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                                 )
                             }
 
+                            // One add and one remove, for the list and the grid (docs/product_grid_plan.md)
+                            fun addToCart(product: Product) {
+                                // Read live, not from this frame: a second tap before the screen redraws adds nothing
+                                val items = session.formCartItems.value
+                                if (items.any { it.product.id == product.id }) return
+                                session.setFormCartItems(
+                                    items + TourneeVenteCartItem(
+                                        product   = product,
+                                        // One, or what the camion has left when that is less (half a carton).
+                                        quantity  = Quantity.firstLine(product.unit_type, product.camion_stock),
+                                        unitPrice = product.selling_price
+                                    )
+                                )
+                            }
+                            fun removeFromCart(product: Product) =
+                                session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
+
+                            if (!picker.grid) {
                             val productListState = rememberLazyListState()
                             ScrollToTopBox(productListState, Modifier, ScrollTopClearance.Edge) {
                             LazyColumn(
@@ -379,34 +405,31 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
 
                                         Spacer(Modifier.width(DsSpacing.sm))
 
-                                        if (!isInCart) {
-                                            IconButton(
-                                                onClick = {
-                                                    session.setFormCartItems(
-                                                        cartItems + TourneeVenteCartItem(
-                                                            product   = product,
-                                                            // One, or what the camion has left when
-                                                            // that is less (half a carton).
-                                                            quantity  = Quantity.firstLine(product.unit_type, product.camion_stock),
-                                                            unitPrice = product.selling_price
-                                                        )
-                                                    )
-                                                },
-                                                modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.PrimaryDark)
-                                            ) {
-                                                Icon(Icons.Default.AddShoppingCart, contentDescription = stringResource(R.string.common_cd_add_to_cart), tint = Color.White, modifier = Modifier.size(20.dp))
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = { session.setFormCartItems(cartItems.filter { it.product.id != product.id }) },
-                                                modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.SuccessLight)
-                                            ) {
-                                                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_cd_added), tint = DsColors.Success, modifier = Modifier.size(20.dp))
-                                            }
-                                        }
+                                        PickerCartButton(
+                                            inCart   = isInCart,
+                                            onAdd    = { addToCart(product) },
+                                            onRemove = { removeFromCart(product) }
+                                        )
                                     }
                                 }
                             }
+                            }
+                            } else {
+                                val productGridState = rememberLazyGridState()
+                                ScrollToTopBox(productGridState, Modifier, ScrollTopClearance.Edge) {
+                                    ProductPickerGrid(
+                                        products       = pagedProducts,
+                                        state          = productGridState,
+                                        contentPadding = PaddingValues(start = DsSpacing.lg, end = DsSpacing.lg, top = DsSpacing.xs, bottom = 80.dp),
+                                    ) { product ->
+                                        TourneeSaleGridCard(
+                                            product  = product,
+                                            inCart   = cartItems.any { it.product.id == product.id },
+                                            onAdd    = { addToCart(product) },
+                                            onRemove = { removeFromCart(product) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

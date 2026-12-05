@@ -24,18 +24,20 @@ import com.distrigo.app.data.model.TourneeSecteur
 import com.distrigo.app.data.model.Client
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import com.distrigo.app.data.display.ProductViewStore
 
 @HiltViewModel
 class TourneeViewModel @Inject constructor(
     private val repository     : ProductRepository,
-    private val draftRepository: TourneeVenteDraftRepository
+    private val draftRepository: TourneeVenteDraftRepository,
+    productViews               : ProductViewStore,
 ) : ViewModel() {
 
     /**
      * Step 02 of a van sale: what the camion carries, searched and filtered. Held here, for the whole
      * Tournées section, so its cached pages are there on a sale's first frame — see ProductPicker.
      */
-    val camionProducts = ProductPicker(viewModelScope, repository) { filters, search ->
+    val camionProducts = ProductPicker(viewModelScope, repository, productViews) { filters, search ->
         filters.toListQuery(search, priceColumn = PriceColumn.SELLING, inCamionOnly = true)
     }
 

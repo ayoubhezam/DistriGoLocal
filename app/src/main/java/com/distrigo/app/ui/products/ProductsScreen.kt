@@ -912,12 +912,14 @@ fun ProductCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProductGridCard(
     product: Product,
     onClick: () -> Unit,
     onImageClick: () -> Unit = onClick,
-    onLongClick : () -> Unit = {},
+    /** Produits' and Stock Camion's menu, as a long press on their rows opens it; none in a picker. */
+    onLongClick : (() -> Unit)? = null,
     stock       : Double  = product.stock,
     lowStock    : Boolean = product.stock < product.min_stock,
     // ── A form picker's (docs/product_grid_plan.md); left out, the card is Produits' and Stock Camion's as it always was ──
@@ -938,7 +940,8 @@ fun ProductGridCard(
     val isLow = lowStock
 
     Card(
-        modifier  = Modifier.fillMaxWidth().clickable(enabled = enabled) { onClick() },
+        // A long press was not passed on here, so Produits' grid opened no menu (fixed 2026-12-05, owner)
+        modifier  = Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick),
         shape     = DsShapes.large,
         colors    = CardDefaults.cardColors(containerColor = DsColors.Surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -961,8 +964,9 @@ fun ProductGridCard(
                     .height(140.dp)
                     .background(DsColors.Surface)
                     // Only this panel opens the photo. The name, the price and every other part
-                    // of the card fall through to the card's own click and open the product.
-                    .clickable(enabled = enabled) { onImageClick() },
+                    // of the card fall through to the card's own click and open the product. A long
+                    // press here opens the menu too, as on the row's thumbnail.
+                    .combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onImageClick),
                 contentAlignment = Alignment.Center
             ) {
                 EntityImage(

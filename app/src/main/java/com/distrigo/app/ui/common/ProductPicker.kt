@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.distrigo.app.data.display.ProductViewStore
 import com.distrigo.app.data.repository.ProductRepository
 import com.distrigo.app.data.local.paging.ProductListQuery
 import com.distrigo.app.ui.designsystem.DsColors
@@ -43,10 +44,17 @@ import kotlinx.coroutines.flow.combine
 class ProductPicker(
     scope      : CoroutineScope,
     repository : ProductRepository,
+    private val views : ProductViewStore,
     toQuery    : (ProductListFilters, String) -> ProductListQuery,
 ) {
     var search by mutableStateOf("")
     var filters by mutableStateOf(ProductListFilters())
+
+    /**
+     * This sale's list or grid (docs/product_grid_plan.md, G-D4): « Vue par défaut des produits » when the sale starts,
+     * then the switch's for the rest of it — through Ma sélection and back. The next sale starts at the default again.
+     */
+    var grid by mutableStateOf(views.view.value.isGrid)
 
     val list = PagedProductList(
         scope      = scope,
@@ -62,9 +70,13 @@ class ProductPicker(
         if (filters != ProductListFilters()) filters = ProductListFilters()
     }
 
-    /** Called by each step of a sale with that sale's key: the first call of a new sale clears the list. */
+    /** Called by each step of a sale with that sale's key: the first call of a new sale clears the list and sets its view. */
     fun startSale(key: String) {
-        if (key != sale) { sale = key; reset() }
+        if (key != sale) {
+            sale = key
+            reset()
+            grid = views.view.value.isGrid
+        }
     }
 }
 
