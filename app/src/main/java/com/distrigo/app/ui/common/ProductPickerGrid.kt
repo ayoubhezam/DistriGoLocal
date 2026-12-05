@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,8 @@ internal fun ProductPickerGrid(
     contentPadding : PaddingValues,
     modifier       : Modifier = Modifier,
     key            : (Product) -> Any = { it.id },
+    /** Across the grid when the list is loaded and empty — Achats' « no product matches », as its list says it. */
+    whenEmpty      : (@Composable () -> Unit)? = null,
     card           : @Composable (Product) -> Unit,
 ) {
     // Remembered: itemKey makes a new function each call, and a new key function rebuilds the items on screen.
@@ -69,7 +73,19 @@ internal fun ProductPickerGrid(
             val product = products[index] ?: return@items
             card(product)
         }
+        if (whenEmpty != null && products.itemCount == 0 && products.loadState.refresh is LoadState.NotLoading) {
+            item(key = "when-empty", span = { GridItemSpan(maxLineSpan) }) { whenEmpty() }
+        }
     }
+}
+
+/**
+ * A picker's switch to [toGrid], keeping the place: the product at the top of the list is at the top of the grid, and
+ * back. Each view keeps its own scroll state, so the one about to show is moved before it is drawn.
+ */
+internal fun keepPlace(toGrid: Boolean, list: LazyListState, grid: LazyGridState) {
+    if (toGrid) grid.requestScrollToItem(list.firstVisibleItemIndex)
+    else list.requestScrollToItem(grid.firstVisibleItemIndex)
 }
 
 /** A grid card's shape in grey: the photo's panel, the name, the price, a stock line. */

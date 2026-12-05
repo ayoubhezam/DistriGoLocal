@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +122,8 @@ internal fun Step2Chip(
 internal fun ProductCountAndFilters(
     count         : Int?,
     filtersActive : Boolean,
-    onOpenFilters : () -> Unit,
+    /** Null where the list has no filters (Chargements): no « Filtres » chip. */
+    onOpenFilters : (() -> Unit)?,
     modifier      : Modifier = Modifier,
     /** What the count is of — "produit(s)", or the inventory's "à inventorier". */
     countLabel    : String? = null,
@@ -130,7 +133,8 @@ internal fun ProductCountAndFilters(
     trailing      : @Composable () -> Unit = {},
 ) {
     Row(
-        modifier          = modifier.fillMaxWidth().padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md),
+        // As tall as its chips, which the list / grid switch then fills
+        modifier          = modifier.fillMaxWidth().padding(horizontal = DsSpacing.lg, vertical = DsSpacing.md).height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -145,9 +149,9 @@ internal fun ProductCountAndFilters(
         Spacer(Modifier.width(DsSpacing.sm))
         if (isGrid != null) {
             ListGridToggle(isGrid = isGrid, onGridChange = onGridChange)
-            Spacer(Modifier.width(DsSpacing.sm))
         }
-        Step2Chip(
+        if (isGrid != null && onOpenFilters != null) Spacer(Modifier.width(DsSpacing.sm))
+        if (onOpenFilters != null) Step2Chip(
             icon      = Icons.Default.FilterList,
             label     = stringResource(R.string.common_label_filters),
             // Blue with a dot once it narrows anything, as the Produits button is. Not "Filtres · 2":
@@ -260,15 +264,19 @@ internal fun ActiveProductFilterChips(
 /**
  * The list / grid switch: Produits' and Stock Camion's, and the form pickers' (docs/product_grid_plan.md). The view shown
  * is the half filled dark blue.
+ *
+ * As tall as the « Filtres » chip beside it (owner, 2026-12-05): it fills its row's height, and its row is as tall as its
+ * tallest chip (`Modifier.height(IntrinsicSize.Min)` on the row), which the switch's own icons never exceed.
  */
 @Composable
 internal fun ListGridToggle(isGrid: Boolean, onGridChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
+            .fillMaxHeight()
             .clip(DsShapes.medium)
             .background(DsColors.Surface)
             .border(1.dp, DsColors.Border, DsShapes.medium)
-            .padding(4.dp),
+            .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         ListGridHalf(Icons.AutoMirrored.Filled.ViewList, stringResource(R.string.products_cd_view_list), shown = !isGrid) { onGridChange(false) }
@@ -280,12 +288,14 @@ internal fun ListGridToggle(isGrid: Boolean, onGridChange: (Boolean) -> Unit, mo
 private fun ListGridHalf(icon: ImageVector, label: String, shown: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .fillMaxHeight()
             .clip(DsShapes.small)
             .background(if (shown) DsColors.PrimaryDark else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(6.dp),
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = label, tint = if (shown) Color.White else DsColors.TextSecondary, modifier = Modifier.size(18.dp))
+        // The chips' icon size, so the switch reads as one of them
+        Icon(icon, contentDescription = label, tint = if (shown) Color.White else DsColors.TextSecondary, modifier = Modifier.size(16.dp))
     }
 }

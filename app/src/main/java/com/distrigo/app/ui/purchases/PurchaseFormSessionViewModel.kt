@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.distrigo.app.data.display.ProductViewStore
 
 /**
  * Owns one pass through the Achats form: the form's own state, whether this pass is new / resumed
@@ -57,7 +58,8 @@ import javax.inject.Inject
 class PurchaseFormSessionViewModel @Inject constructor(
     private val draftRepository  : PurchaseDraftRepository,
     private val productRepository: ProductRepository,
-    private val savedState       : SavedStateHandle
+    private val savedState       : SavedStateHandle,
+    productViews                 : ProductViewStore,
 ) : ViewModel(), DraftAutosaveHost<DraftSnapshot> {
 
     /** The number of the document being edited, for the form title — see ProductRepository.documentLabel. */
@@ -109,7 +111,13 @@ class PurchaseFormSessionViewModel @Inject constructor(
     var productSearch  by mutableStateOf("")
     var productFilters by mutableStateOf(ProductListFilters())
 
-    /** Read once, when Step 02 composes; written when it leaves. Not state — nothing observes it. */
+    /**
+     * Step 02's list or grid (docs/product_grid_plan.md, G-D4): « Vue par défaut des produits » when the bon starts — this
+     * session lives as long as the bon — then the switch's.
+     */
+    var productGrid by mutableStateOf(productViews.view.value.isGrid)
+
+    /** Read once, when Step 02 composes; written when it leaves — from the view on screen. Not state — nothing observes it. */
     var productListIndex  = 0
     var productListOffset = 0
 

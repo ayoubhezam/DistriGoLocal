@@ -1058,7 +1058,8 @@ internal fun ProductListControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(count?.let { pluralStringResource(R.plurals.common_products_count, it, it) } ?: stringResource(R.string.common_products_count_short, "…"), fontSize = DsTextSize.caption, color = DsColors.TextSecondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        // As tall as its chips, which the list / grid switch then fills: the switch is « Filtres »' height (owner, 2026-12-05)
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
             ListGridToggle(isGrid = isGrid, onGridChange = onGridChange)
 
             ListSortChip(active = sortActive, onClick = onSort)

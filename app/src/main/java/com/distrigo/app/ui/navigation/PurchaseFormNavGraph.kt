@@ -87,6 +87,12 @@ import com.distrigo.app.ui.common.Step2Chip
 import com.distrigo.app.ui.common.productFilterChips
 import com.distrigo.app.ui.common.ActiveProductFilterChips
 import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.PickerCartButton
+import com.distrigo.app.ui.common.ProductPickerGrid
+import com.distrigo.app.ui.common.keepPlace
+import com.distrigo.app.ui.purchases.PurchaseGridCard
+import com.distrigo.app.data.model.Product
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.border
 import com.distrigo.app.ui.common.avatarColor
 import androidx.compose.ui.text.buildAnnotatedString
@@ -529,10 +535,17 @@ fun NavGraphBuilder.purchaseFormGraph(
                 initialFirstVisibleItemIndex        = session.productListIndex,
                 initialFirstVisibleItemScrollOffset = session.productListOffset
             )
-            DisposableEffect(step2ListState) {
+            // The grid's place, from the same index: a product's index is the same in both views (docs/product_grid_plan.md)
+            val step2GridState = rememberLazyGridState(
+                initialFirstVisibleItemIndex        = session.productListIndex,
+                initialFirstVisibleItemScrollOffset = session.productListOffset
+            )
+            DisposableEffect(step2ListState, step2GridState) {
                 onDispose {
-                    session.productListIndex  = step2ListState.firstVisibleItemIndex
-                    session.productListOffset = step2ListState.firstVisibleItemScrollOffset
+                    // Where the view on screen was left is where Step 02 reopens, in either view
+                    val grid = session.productGrid
+                    session.productListIndex  = if (grid) step2GridState.firstVisibleItemIndex else step2ListState.firstVisibleItemIndex
+                    session.productListOffset = if (grid) step2GridState.firstVisibleItemScrollOffset else step2ListState.firstVisibleItemScrollOffset
                 }
             }
 
@@ -618,7 +631,10 @@ fun NavGraphBuilder.purchaseFormGraph(
                     ProductCountAndFilters(
                         count         = productCount,
                         filtersActive = filters.isActive,
-                        onOpenFilters = { showFilterSheet = true }
+                        onOpenFilters = { showFilterSheet = true },
+                        // This bon's view (docs/product_grid_plan.md, G-D4)
+                        isGrid        = session.productGrid,
+                        onGridChange  = { keepPlace(it, step2ListState, step2GridState); session.productGrid = it }
                     ) {
                         Spacer(Modifier.width(DsSpacing.sm))
                         Step2Chip(
@@ -645,6 +661,28 @@ fun NavGraphBuilder.purchaseFormGraph(
                         )
                     }
 
+                    fun removeFromCart(product: Product) =
+                        session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
+
+                    // Filtering can leave nothing; say so, and offer the way back, instead of an
+                    // empty white list that looks like a missing catalogue. The same in both views.
+                    val filtering = search.isNotBlank() || filters.isActive
+                    val noMatch: @Composable () -> Unit = {
+                        Column(
+                            modifier            = Modifier.fillMaxWidth().padding(top = DsSpacing.xxl),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(stringResource(R.string.purchases_no_product_match), color = DsColors.TextSecondary, fontWeight = FontWeight.Medium)
+                            TextButton(onClick = {
+                                session.productSearch  = ""
+                                session.productFilters = ProductListFilters()
+                            }) {
+                                Text(stringResource(R.string.purchases_clear_search_filters), color = DsColors.Primary, fontSize = DsTextSize.bodySmall)
+                            }
+                        }
+                    }
+
+                    if (!session.productGrid) {
                     ScrollToTopBox(step2ListState, Modifier.weight(1f), ScrollTopClearance.Edge) {
                     LazyColumn(
                         state               = step2ListState,
@@ -722,51 +760,39 @@ fun NavGraphBuilder.purchaseFormGraph(
                                         )
                                     }
                                     Spacer(Modifier.width(DsSpacing.sm))
-                                    if (!isInCart) {
-                                        IconButton(
-                                            onClick = {
-                                                // One colis to start: for a `pièce` product
-                                                // that is its catalogue packaging, still editable
-                                                // for this bon. A carton line is built as before.
-                                                // At the supplier's last price (docs/remise_plan.md, D5 as amended)
-                                                session.addToCart(product)
-                                            },
-                                            modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.PrimaryDark)
-                                        ) {
-                                            Icon(Icons.Default.AddShoppingCart, contentDescription = stringResource(R.string.common_cd_add_to_cart), tint = Color.White, modifier = Modifier.size(20.dp))
-                                        }
-                                    } else {
-                                        IconButton(
-                                            onClick = { session.setFormCartItems(cartItems.filter { it.product.id != product.id }) },
-                                            modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.SuccessLight)
-                                        ) {
-                                            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_cd_added), tint = DsColors.Success, modifier = Modifier.size(20.dp))
-                                        }
-                                    }
+                                    // One colis to start: for a `pièce` product that is its catalogue packaging, still
+                                    // editable for this bon. At the supplier's last price (docs/remise_plan.md, D5 as amended)
+                                    PickerCartButton(
+                                        inCart   = isInCart,
+                                        onAdd    = { session.addToCart(product) },
+                                        onRemove = { removeFromCart(product) }
+                                    )
                                 }
                             }
                         }
 
-                        // Filtering can leave nothing; say so, and offer the way back, instead of an
-                        // empty white list that looks like a missing catalogue.
-                        if (pagedProducts.itemCount == 0 && pagedProducts.loadState.refresh is LoadState.NotLoading &&
-                            (search.isNotBlank() || filters.isActive)) {
-                            item(key = "no-match") {
-                                Column(
-                                    modifier            = Modifier.fillMaxWidth().padding(top = DsSpacing.xxl),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(stringResource(R.string.purchases_no_product_match), color = DsColors.TextSecondary, fontWeight = FontWeight.Medium)
-                                    TextButton(onClick = {
-                                        session.productSearch  = ""
-                                        session.productFilters = ProductListFilters()
-                                    }) {
-                                        Text(stringResource(R.string.purchases_clear_search_filters), color = DsColors.Primary, fontSize = DsTextSize.bodySmall)
-                                    }
-                                }
-                            }
+                        if (pagedProducts.itemCount == 0 && pagedProducts.loadState.refresh is LoadState.NotLoading && filtering) {
+                            item(key = "no-match") { noMatch() }
                         }
                     }
+                    }
+                    } else {
+                        ScrollToTopBox(step2GridState, Modifier.weight(1f), ScrollTopClearance.Edge) {
+                            ProductPickerGrid(
+                                products       = pagedProducts,
+                                state          = step2GridState,
+                                modifier       = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = DsSpacing.lg, end = DsSpacing.lg, top = DsSpacing.xs, bottom = DsSpacing.lg),
+                                whenEmpty      = noMatch.takeIf { filtering }
+                            ) { product ->
+                                PurchaseGridCard(
+                                    product  = product,
+                                    inCart   = cartItems.any { it.product.id == product.id },
+                                    onAdd    = { session.addToCart(product) },
+                                    onRemove = { removeFromCart(product) }
+                                )
+                            }
+                        }
                     }
 
                     Row(

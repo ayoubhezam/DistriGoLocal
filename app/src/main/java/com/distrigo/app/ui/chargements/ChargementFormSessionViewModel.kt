@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.distrigo.app.data.display.ProductViewStore
 
 /**
  * Owns one pass through the multi-product "Nouveau chargement" form, and the Brouillon behind it.
@@ -61,7 +62,8 @@ class ChargementFormSessionViewModel @Inject constructor(
     private val draftRepository  : ChargementDraftRepository,
     private val productRepository: ProductRepository,
     businessSettings             : BusinessSettingsRepository,
-    private val savedState       : SavedStateHandle
+    private val savedState       : SavedStateHandle,
+    productViews                 : ProductViewStore,
 ) : ViewModel(), DraftAutosaveHost<ChargementDraftSnapshot> {
 
     /** "Autoriser le stock négatif", as caps for the chargement card: see StockPolicy. */
@@ -87,6 +89,12 @@ class ChargementFormSessionViewModel @Inject constructor(
 
     /** The product step's search, held beside the list it narrows so it survives a trip to the cart. */
     var productSearch by mutableStateOf("")
+
+    /**
+     * The product step's list or grid (docs/product_grid_plan.md, G-D4): « Vue par défaut des produits » when the
+     * chargement starts — this session lives as long as it — then the switch's.
+     */
+    var productGrid by mutableStateOf(productViews.view.value.isGrid)
 
     /**
      * The product step's products, paged from the database, newest first as the list always was —

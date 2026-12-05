@@ -38,6 +38,13 @@ import com.distrigo.app.ui.chargements.ChargementCartRow
 import com.distrigo.app.ui.chargements.ChargementFormSessionViewModel
 import com.distrigo.app.ui.chargements.ChargementViewModel
 import com.distrigo.app.ui.common.formatQty
+import com.distrigo.app.ui.common.ProductCountAndFilters
+import com.distrigo.app.ui.common.ProductPickerGrid
+import com.distrigo.app.ui.common.keepPlace
+import com.distrigo.app.ui.chargements.ChargementGridCard
+import com.distrigo.app.ui.chargements.ChargementPickButton
+import com.distrigo.app.data.model.Product
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.distrigo.app.ui.designsystem.DsTopAppBar
 import com.distrigo.app.ui.designsystem.DsTopBarLeading
 import com.distrigo.app.ui.designsystem.DsColors
@@ -89,6 +96,7 @@ fun ChargementNavHost(
             // Paged from the database, cached on the session — see PagedProductList.
             val pagedProducts = session.productList.items.collectAsLazyPagingItems()
             val cartItems by session.formCartItems.collectAsStateWithLifecycle()
+            val productCount by session.productList.count.collectAsStateWithLifecycle()
             val search = session.productSearch
             // The scanner, as in the sale forms: what it reads goes in the search, which matches barcodes.
             var showScanner by remember { mutableStateOf(false) }
@@ -143,9 +151,30 @@ fun ChargementNavHost(
                     )
                 }
 
-                Spacer(Modifier.height(DsSpacing.sm))
+                // One add and one remove, for the list and the grid (docs/product_grid_plan.md)
+                fun addToCart(product: Product) {
+                    // Read live, not from this frame: a second tap before the screen redraws adds nothing
+                    val items = session.formCartItems.value
+                    if (items.any { it.product.id == product.id }) return
+                    session.setFormCartItems(items + ChargementCartItem(product = product, targetCamion = product.camion_stock))
+                }
+                fun removeFromCart(product: Product) =
+                    session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
 
+                // The count and the list / grid switch; no filters here. Both views' places, so a switch keeps the
+                // product at the top.
                 val productListState = rememberLazyListState()
+                val productGridState = rememberLazyGridState()
+                ProductCountAndFilters(
+                    count         = productCount,
+                    filtersActive = false,
+                    onOpenFilters = null,
+                    // This chargement's view (docs/product_grid_plan.md, G-D4)
+                    isGrid        = session.productGrid,
+                    onGridChange  = { keepPlace(it, productListState, productGridState); session.productGrid = it }
+                )
+
+                if (!session.productGrid) {
                 ScrollToTopBox(productListState, Modifier.weight(1f), ScrollTopClearance.Edge) {
                 LazyColumn(
                     state               = productListState,
@@ -204,44 +233,32 @@ fun ChargementNavHost(
 
                             Spacer(Modifier.width(DsSpacing.sm))
 
-                            if (!isInCart) {
-                                Button(
-                                    onClick = {
-                                        session.setFormCartItems(
-                                            cartItems + ChargementCartItem(product = product, targetCamion = product.camion_stock)
-                                        )
-                                    },
-                                    shape          = DsShapes.small,
-                                    colors         = ButtonDefaults.buttonColors(
-                                        containerColor = DsColors.PrimaryDark,
-                                        contentColor   = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.common_action_add), fontSize = DsTextSize.caption)
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(DsShapes.pill)
-                                        .background(DsColors.SuccessLight)
-                                        .clickable { session.setFormCartItems(cartItems.filter { it.product.id != product.id }) }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment     = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = DsColors.Success, modifier = Modifier.size(13.dp))
-                                        Text(stringResource(R.string.common_cd_added), fontSize = DsTextSize.caption, color = DsColors.Success, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
+                            ChargementPickButton(
+                                inCart   = isInCart,
+                                onAdd    = { addToCart(product) },
+                                onRemove = { removeFromCart(product) }
+                            )
                         }
                     }
                 }
+                }
+                } else {
+                    ScrollToTopBox(productGridState, Modifier.weight(1f), ScrollTopClearance.Edge) {
+                        ProductPickerGrid(
+                            products       = pagedProducts,
+                            state          = productGridState,
+                            modifier       = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = DsSpacing.lg, vertical = DsSpacing.xs),
+                            key            = { "product_${it.id}" }
+                        ) { product ->
+                            ChargementGridCard(
+                                product  = product,
+                                inCart   = cartItems.any { it.product.id == product.id },
+                                onAdd    = { addToCart(product) },
+                                onRemove = { removeFromCart(product) }
+                            )
+                        }
+                    }
                 }
 
                 // ── Bottom bar: cart summary pill ──

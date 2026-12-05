@@ -1,7 +1,9 @@
 # Product grid in the pickers
 
 **Status:** plan approved by the owner on 2026-12-05, with G-D1–G-D5 below. Built in phases G1–G3; each phase stops for the
-owner's OK before the next. G1 and G2 done 2026-12-05 (G2 also fixed the long press on Produits' grid cards).
+owner's OK before the next. G1, G2 and G3 done 2026-12-05 (G2 also fixed the long press on Produits' grid cards; G3 made
+the switch the « Filtres » chip's height wherever it is, owner's request). Open: §5 — in French on a 360 dp phone the Achats
+count shrinks to « … »; the owner chooses between the switch in the count row (built) and beside the scanner (mock-up).
 
 Paths are relative to `app/src/main/java/com/distrigo/app/`.
 

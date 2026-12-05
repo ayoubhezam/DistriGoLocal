@@ -3,6 +3,9 @@ package com.distrigo.app.ui.common
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,7 +19,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.distrigo.app.R
 import com.distrigo.app.data.model.Product
+import com.distrigo.app.ui.chargements.ChargementGridCard
 import com.distrigo.app.ui.products.ProductGridCard
+import com.distrigo.app.ui.purchases.PurchaseGridCard
 import com.distrigo.app.ui.theme.DistriGoTheme
 import com.distrigo.app.ui.tournees.TourneeSaleGridCard
 import com.distrigo.app.ui.ventes.DepotSaleGridCard
@@ -26,8 +31,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The grid cards' taps (docs/product_grid_plan.md): in a sale's step 02 a tap on a card adds its product as its + does;
- * once it is in the sale, or strict stock leaves the dépôt none, a tap does nothing and only the ✓ takes it out (G-D5).
+ * The grid cards' taps (docs/product_grid_plan.md): in a picker — a sale, a bon, a chargement — a tap on a card adds its
+ * product as its + does; once it is in the selection, or strict stock leaves the dépôt none, a tap does nothing and only
+ * the ✓ takes it out (G-D5).
  * In Produits a long press on a card opens its menu, as on its row.
  */
 @RunWith(AndroidJUnit4::class)
@@ -92,6 +98,31 @@ class PickerGridCardTest {
         tapCard()
         compose.onNodeWithContentDescription(text.getString(R.string.common_cd_added)).performClick()
         assertEquals(0 to 1, adds to removes)
+    }
+
+    @Test
+    fun aBonsCardAddsOnATapAndOnlyTheTickTakesItOut() {
+        var inCart by mutableStateOf(false)
+        show { PurchaseGridCard(milk, inCart = inCart, onAdd = { adds++ }, onRemove = { removes++ }) }
+        tapCard()
+        assertEquals(1 to 0, adds to removes)
+        inCart = true
+        tapCard()
+        compose.onNodeWithContentDescription(text.getString(R.string.common_cd_added)).performClick()
+        assertEquals(1 to 1, adds to removes)
+    }
+
+    @Test
+    fun aChargementsCardAddsOnATapAndOnlyAjouteTakesItOut() {
+        var inCart by mutableStateOf(false)
+        show { ChargementGridCard(milk, inCart = inCart, onAdd = { adds++ }, onRemove = { removes++ }) }
+        tapCard()
+        compose.onNodeWithText(text.getString(R.string.common_action_add)).performClick()
+        assertEquals(2 to 0, adds to removes)
+        inCart = true
+        tapCard()
+        compose.onNodeWithText(text.getString(R.string.common_cd_added)).performClick()
+        assertEquals(2 to 1, adds to removes)
     }
 
     /** Produits' grid: a tap opens the product, a long press its menu — as its row does (owner, 2026-12-05). */

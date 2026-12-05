@@ -68,6 +68,7 @@ import com.distrigo.app.ui.format.LocalMoneyFormatter
 import com.distrigo.app.ui.common.ProductCountAndFilters
 import com.distrigo.app.ui.common.PickerCartButton
 import com.distrigo.app.ui.common.ProductPickerGrid
+import com.distrigo.app.ui.common.keepPlace
 import com.distrigo.app.data.model.Product
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.distrigo.app.ui.common.ActiveProductFilterChips
@@ -324,13 +325,16 @@ fun NavGraphBuilder.venteFormGraph(
                             }
 
                             // Achats' count / Filtres row and chips: one tool across the three step 02s.
+                            // Both views' places, so a switch keeps the product at the top (docs/product_grid_plan.md)
+                            val productListState = rememberLazyListState()
+                            val productGridState = rememberLazyGridState()
                             ProductCountAndFilters(
                                 count         = productCount,
                                 filtersActive = filters.isActive,
                                 onOpenFilters = { showFilterSheet = true },
                                 // This sale's view (docs/product_grid_plan.md, G-D4)
                                 isGrid        = picker.grid,
-                                onGridChange  = { picker.grid = it }
+                                onGridChange  = { keepPlace(it, productListState, productGridState); picker.grid = it }
                             )
                             ActiveProductFilterChips(
                                 productFilterChips(LocalContext.current.resources, filters, categories, sousCategories, marques, filterSuppliers, stringResource(R.string.common_label_sale_price), money),
@@ -373,7 +377,6 @@ fun NavGraphBuilder.venteFormGraph(
                                 session.setFormCartItems(session.formCartItems.value.filter { it.product.id != product.id })
 
                             if (!picker.grid) {
-                            val productListState = rememberLazyListState()
                             ScrollToTopBox(productListState, Modifier, ScrollTopClearance.Edge) {
                             LazyColumn(
                                 state               = productListState,
@@ -464,7 +467,6 @@ fun NavGraphBuilder.venteFormGraph(
                             }
                             }
                             } else {
-                                val productGridState = rememberLazyGridState()
                                 ScrollToTopBox(productGridState, Modifier, ScrollTopClearance.Edge) {
                                     ProductPickerGrid(
                                         products       = pagedProducts,
