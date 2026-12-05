@@ -13,7 +13,9 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.LocalOffer
 import com.distrigo.app.ui.common.fieldTouchBounds
@@ -52,6 +54,9 @@ import com.distrigo.app.ui.designsystem.DsTextSize
 import com.distrigo.app.ui.designsystem.DsTopAppBar
 import com.distrigo.app.ui.designsystem.DsTopBarLeading
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.distrigo.app.data.display.ProductView
 
 /**
  * Paramètres, in sections (the owner's design, 2026-10-21): the account, the business's own rules and lists, the
@@ -114,6 +119,8 @@ fun ParametresScreen(
                 MoneyFormatRow()
                 SettingsDivider()
                 LanguageRow()
+                SettingsDivider()
+                ProductViewRow()
                 SettingsDivider()
                 SettingsRow(Icons.Outlined.MonetizationOn, DsColors.Success, stringResource(R.string.settings_currency), enabled = false)
                 SettingsDivider()
@@ -459,3 +466,82 @@ private fun LanguageRow() {
         )
     }
 }
+
+/**
+ * « Vue par défaut des produits » (docs/product_grid_plan.md): Liste or Grille, the view Produits, Stock Camion and the
+ * form pickers open in. This phone's, as « Langue » is (G-D2); applied on tap, as the choices above are.
+ */
+@Composable
+private fun ProductViewRow(viewModel: ProductViewSettingsViewModel = hiltViewModel()) {
+    val current by viewModel.view.collectAsStateWithLifecycle()
+    ProductViewSetting(current = current, onChoose = viewModel::choose)
+}
+
+/** The row and its dialog, apart from where the choice is kept — so ProductViewScreenshots draws them as they are. */
+@Composable
+internal fun ProductViewSetting(current: ProductView, onChoose: (ProductView) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+
+    SettingsRow(
+        icon     = Icons.Outlined.GridView,
+        tint     = DsColors.AccentViolet,
+        title    = stringResource(R.string.settings_product_view),
+        subtitle = stringResource(current.labelRes),
+        onClick  = { choosing = true },
+    )
+
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.settings_product_view)) },
+            text  = {
+                Column {
+                    Text(stringResource(R.string.settings_product_view_note), fontSize = DsTextSize.caption, color = DsColors.TextSecondary)
+                    Spacer(Modifier.height(DsSpacing.sm))
+                    ProductView.entries.forEach { view ->
+                        val chosen = view == current
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(DsShapes.medium)
+                                .clickable {
+                                    onChoose(view)
+                                    choosing = false
+                                }
+                                .padding(vertical = DsSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = chosen, onClick = null)
+                            Spacer(Modifier.width(DsSpacing.sm))
+                            Icon(view.icon, contentDescription = null, tint = if (chosen) DsColors.PrimaryDark else DsColors.TextSecondary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(DsSpacing.sm))
+                            Text(
+                                stringResource(view.labelRes),
+                                fontSize   = DsTextSize.body,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                                color      = DsColors.TextPrimary
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.common_action_close)) } },
+            containerColor    = DsColors.Surface,
+            titleContentColor = DsColors.TextPrimary,
+            textContentColor  = DsColors.TextSecondary
+        )
+    }
+}
+
+/** « Liste » / « Grille »: the words the list / grid switch says, so the setting and the switch read alike. */
+private val ProductView.labelRes: Int
+    get() = when (this) {
+        ProductView.LIST -> R.string.products_cd_view_list
+        ProductView.GRID -> R.string.products_cd_view_grid
+    }
+
+private val ProductView.icon: ImageVector
+    get() = when (this) {
+        ProductView.LIST -> Icons.AutoMirrored.Outlined.ViewList
+        ProductView.GRID -> Icons.Outlined.GridView
+    }

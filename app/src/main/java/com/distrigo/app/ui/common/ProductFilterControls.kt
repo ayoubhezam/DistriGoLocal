@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -245,5 +247,38 @@ internal fun ActiveProductFilterChips(
                 Text(stringResource(R.string.common_action_clear_all), fontSize = DsTextSize.caption, fontWeight = FontWeight.SemiBold, color = DsColors.Primary)
             }
         }
+    }
+}
+
+/**
+ * The list / grid switch: Produits' and Stock Camion's, and the form pickers' (docs/product_grid_plan.md). The view shown
+ * is the half filled dark blue.
+ */
+@Composable
+internal fun ListGridToggle(isGrid: Boolean, onGridChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(DsShapes.medium)
+            .background(DsColors.Surface)
+            .border(1.dp, DsColors.Border, DsShapes.medium)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        ListGridHalf(Icons.AutoMirrored.Filled.ViewList, stringResource(R.string.products_cd_view_list), shown = !isGrid) { onGridChange(false) }
+        ListGridHalf(Icons.Default.GridView, stringResource(R.string.products_cd_view_grid), shown = isGrid) { onGridChange(true) }
+    }
+}
+
+@Composable
+private fun ListGridHalf(icon: ImageVector, label: String, shown: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(DsShapes.small)
+            .background(if (shown) DsColors.PrimaryDark else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = if (shown) Color.White else DsColors.TextSecondary, modifier = Modifier.size(18.dp))
     }
 }

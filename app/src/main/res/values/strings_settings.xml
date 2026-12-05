@@ -17,6 +17,9 @@
     <string name="settings_receipts">Reçus et impression</string>
     <string name="settings_receipts_sub">Logo, format du papier et imprimante</string>
     <string name="settings_section_preferences">Préférences</string>
+    <!-- docs/product_grid_plan.md. Its values are the list / grid switch's own words, products_cd_view_list / _grid. -->
+    <string name="settings_product_view">Vue par défaut des produits</string>
+    <string name="settings_product_view_note">Sur ce téléphone seulement. Produits, Stock Camion et le choix des produits des ventes, des achats et des chargements s\'ouvrent dans cette vue. Le bouton liste / grille de chaque écran change la vue sans modifier ce réglage.</string>
     <string name="settings_currency">Devise principale</string>
     <string name="settings_theme">Thème</string>
     <string name="settings_date_format">Format de date</string>

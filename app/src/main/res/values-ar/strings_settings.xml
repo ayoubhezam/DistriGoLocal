@@ -17,6 +17,8 @@
     <string name="settings_receipts">الوصولات والطباعة</string>
     <string name="settings_receipts_sub">الشعار، مقاس الورق والطابعة</string>
     <string name="settings_section_preferences">التفضيلات</string>
+    <string name="settings_product_view">العرض الافتراضي للمنتجات</string>
+    <string name="settings_product_view_note">على هذا الهاتف فقط. تُفتح المنتجات ومخزون الشاحنة واختيار المنتجات في المبيعات والمشتريات وتحميل الشاحنة بهذا العرض. يغيّر زر القائمة / الشبكة في كل شاشة العرض دون تعديل هذا الإعداد.</string>
     <string name="settings_currency">العملة الرئيسية</string>
     <string name="settings_theme">المظهر</string>
     <string name="settings_date_format">تنسيق التاريخ</string>

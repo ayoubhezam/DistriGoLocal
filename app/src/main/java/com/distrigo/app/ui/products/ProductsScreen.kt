@@ -27,6 +27,7 @@ import com.distrigo.app.ui.common.ScrollTopClearance
 import com.distrigo.app.ui.common.ScrollToTopBox
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import com.distrigo.app.ui.common.ListGridToggle
 import com.distrigo.app.ui.common.ListSortChip
 import com.distrigo.app.ui.common.SortOptionsSheet
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,7 +70,6 @@ import com.distrigo.app.ui.common.DsCompactSearchAction
 import com.distrigo.app.ui.format.LocalMoneyFormatter
 import com.distrigo.app.ui.designsystem.DsTopBarOverflowMenu
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.ui.res.stringResource
 import com.distrigo.app.ui.common.asString
 import com.distrigo.app.ui.common.quantityText
@@ -920,15 +920,36 @@ fun ProductGridCard(
     onLongClick : () -> Unit = {},
     stock       : Double  = product.stock,
     lowStock    : Boolean = product.stock < product.min_stock,
+    // ── A form picker's (docs/product_grid_plan.md); left out, the card is Produits' and Stock Camion's as it always was ──
+    /** The price shown: the sale price, Achats' purchase price, or none (Chargements). */
+    price       : Double? = product.selling_price,
+    /**
+     * The stock lines the picker's list row shows (« Dépôt : 12 », « Camion : 3 »…), in place of [stock]. The category
+     * then moves under the name, where it cannot crowd them.
+     */
+    stockInfo   : (@Composable ColumnScope.() -> Unit)? = null,
+    /** In the document's selection: the list row's blue border. */
+    selected    : Boolean = false,
+    /** Whether a tap does anything: a card already in the selection, or that stock rules out, does not (G-D5). */
+    enabled     : Boolean = true,
+    /** The list row's add / ✓ button, on the photo's bottom corner. */
+    action      : (@Composable () -> Unit)? = null,
 ) {
     val isLow = lowStock
 
     Card(
-        modifier  = Modifier.fillMaxWidth().clickable { onClick() },
+        modifier  = Modifier.fillMaxWidth().clickable(enabled = enabled) { onClick() },
         shape     = DsShapes.large,
         colors    = CardDefaults.cardColors(containerColor = DsColors.Surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border    = androidx.compose.foundation.BorderStroke(1.dp, if (isLow) DsColors.DangerLight else DsColors.Border)
+        border    = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            when {
+                selected -> DsColors.Primary
+                isLow    -> DsColors.DangerLight
+                else     -> DsColors.Border
+            }
+        )
     ) {
         Column {
             // ── Image ──
@@ -941,7 +962,7 @@ fun ProductGridCard(
                     .background(DsColors.Surface)
                     // Only this panel opens the photo. The name, the price and every other part
                     // of the card fall through to the card's own click and open the product.
-                    .clickable { onImageClick() },
+                    .clickable(enabled = enabled) { onImageClick() },
                 contentAlignment = Alignment.Center
             ) {
                 EntityImage(
@@ -965,15 +986,31 @@ fun ProductGridCard(
                         Text("!", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+                if (action != null) {
+                    Box(modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)) { action() }
+                }
             }
 
             // ── Info ──
             Column(modifier = Modifier.padding(10.dp)) {
                 Text(product.name, fontWeight = FontWeight.SemiBold, fontSize = DsTextSize.bodySmall, color = DsColors.TextPrimary, maxLines = 2)
+                if (stockInfo != null) {
+                    Text(
+                        text     = product.category_name ?: "—",
+                        fontSize = 10.sp,
+                        color    = DsColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+                if (price != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(LocalMoneyFormatter.current.da(price), fontWeight = FontWeight.Bold, fontSize = DsTextSize.body, color = DsColors.PrimaryDark)
+                }
                 Spacer(Modifier.height(4.dp))
-                Text(LocalMoneyFormatter.current.da(product.selling_price), fontWeight = FontWeight.Bold, fontSize = DsTextSize.body, color = DsColors.PrimaryDark)
-                Spacer(Modifier.height(4.dp))
-                Row(
+                if (stockInfo != null) {
+                    stockInfo()
+                } else Row(
                     modifier              = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment     = Alignment.CenterVertically
@@ -1018,45 +1055,7 @@ internal fun ProductListControls(
     ) {
         Text(count?.let { pluralStringResource(R.plurals.common_products_count, it, it) } ?: stringResource(R.string.common_products_count_short, "…"), fontSize = DsTextSize.caption, color = DsColors.TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier
-                    .clip(DsShapes.medium)
-                    .background(DsColors.Surface)
-                    .border(1.dp, DsColors.Border, DsShapes.medium)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(DsShapes.small)
-                        .background(if (!isGrid) DsColors.PrimaryDark else Color.Transparent)
-                        .clickable { onGridChange(false) }
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ViewList,
-                        contentDescription = stringResource(R.string.products_cd_view_list),
-                        tint = if (!isGrid) Color.White else DsColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(DsShapes.small)
-                        .background(if (isGrid) DsColors.PrimaryDark else Color.Transparent)
-                        .clickable { onGridChange(true) }
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.GridView,
-                        contentDescription = stringResource(R.string.products_cd_view_grid),
-                        tint = if (isGrid) Color.White else DsColors.TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            ListGridToggle(isGrid = isGrid, onGridChange = onGridChange)
 
             ListSortChip(active = sortActive, onClick = onSort)
 

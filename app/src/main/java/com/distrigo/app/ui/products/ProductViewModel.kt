@@ -49,10 +49,13 @@ import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
 import com.distrigo.app.core.text.AppStrings
 import com.distrigo.app.data.local.entity.MAX_IMAGES_PER_PRODUCT
+import com.distrigo.app.data.display.ProductViewStore
+import kotlinx.coroutines.flow.drop
 
 @HiltViewModel
 class ProductViewModel @Inject constructor(
-    private val repository: ProductRepository
+    private val repository: ProductRepository,
+    private val productViews: ProductViewStore,
 ) : ViewModel() {
 
     private val _error = MutableStateFlow<String?>(null)
@@ -468,8 +471,8 @@ class ProductViewModel @Inject constructor(
      */
     var camionFilters by mutableStateOf(com.distrigo.app.ui.purchases.ProductListFilters())
 
-    /** Stock Camion's list or grid, as Produits offers. */
-    var camionGridView by mutableStateOf(false)
+    /** Stock Camion's list or grid, as Produits offers: « Vue par défaut des produits » until its switch is tapped. */
+    var camionGridView by mutableStateOf(productViews.view.value.isGrid)
 
     /** What the camion carries, paged, with its search, filters and sort applied in the database. */
     val camionProducts: PagedProductList by lazy {
@@ -512,7 +515,8 @@ class ProductViewModel @Inject constructor(
 
     var searchQuery           by mutableStateOf("")
     var sortOption            by mutableStateOf(SortOption.NAME_ASC)
-    var isGridView            by mutableStateOf(false)
+    /** Produits' list or grid: « Vue par défaut des produits » until its switch is tapped. */
+    var isGridView            by mutableStateOf(productViews.view.value.isGrid)
     var filterCategoryId      by mutableStateOf<Int?>(null)
     var filterSousCategorieId by mutableStateOf<Int?>(null)
     var filterMarqueId        by mutableStateOf<Int?>(null)
@@ -522,6 +526,17 @@ class ProductViewModel @Inject constructor(
     var filterPriceMin        by mutableStateOf("")
     var filterPriceMax        by mutableStateOf("")
     var filterExpiringSoon    by mutableStateOf(false)
+
+    init {
+        // A new default in Paramètres applies at once, over a switch tapped before it (docs/product_grid_plan.md, G-D4).
+        // drop(1): the value both views were just set from.
+        viewModelScope.launch {
+            productViews.view.drop(1).collect {
+                isGridView = it.isGrid
+                camionGridView = it.isGrid
+            }
+        }
+    }
 
     fun clearAllFilters() {
         filterCategoryId      = null
