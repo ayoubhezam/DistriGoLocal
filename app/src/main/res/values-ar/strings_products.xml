@@ -133,6 +133,7 @@
     <string name="products_price_no_data">لا توجد بيانات</string>
     <string name="products_price_average">المتوسط</string>
     <string name="products_price_gap">الفرق بين البيع والشراء</string>
+    <string name="products_price_before_remise">قبل التخفيض: ⁨%1$s⁩</string>
     <string name="products_price_row_meta">· \u2068%1$s\u2069 · الكمية \u2068%2$s\u2069</string>
     <string name="products_unload_failed">فشل التفريغ.</string>
     <string name="products_barcodes_other">كودبارات أخرى</string>

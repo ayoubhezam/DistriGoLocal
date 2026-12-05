@@ -18,9 +18,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The supplier's remise on a whole bon (docs/remise_plan.md, R5): the bon's total is what is to be paid, the lines keep the
- * supplier's prices, and each line's net cost — its share of the remise taken off — is what the price history, the product's
- * cost and the stock's value get (D5). « Remise maximale » is for sales only (owner, 2026-12-05).
+ * The supplier's remise on a whole bon (docs/remise_plan.md, R5): the bon's total is what is to be paid; the lines and the
+ * price history keep the supplier's prices, which the next bon starts from; each line's net cost — its share of the remise
+ * taken off — is what the product's cost and the stock's value get, and what « Historique des prix » shows (D5 as amended,
+ * owner 2026-12-05). « Remise maximale » is for sales only (D7).
  */
 @RunWith(AndroidJUnit4::class)
 class PurchaseRemiseTest {
@@ -50,8 +51,9 @@ class PurchaseRemiseTest {
         assertEquals("2340.0|260.0|10.0", text("SELECT total || '|' || remise || '|' || remise_pct FROM purchase_orders WHERE id = $bon"))
         // The lines keep the supplier's prices
         assertEquals(listOf("110.0|1100.0", "750.0|1500.0"), texts("SELECT unit_cost || '|' || total_cost FROM purchase_order_items WHERE purchase_order_id = $bon ORDER BY id"))
-        // The price history, and so the price the form suggests next, is the net cost (D5)
-        assertEquals(listOf(99.0, 675.0), doubles("SELECT unit_cost FROM price_history WHERE purchase_order_id = $bon ORDER BY product_id"))
+        // The price history, which the form suggests prices from, keeps the supplier's prices: a remise given again is
+        // not taken off twice (D5 as amended)
+        assertEquals(listOf(110.0, 750.0), doubles("SELECT unit_cost FROM price_history WHERE purchase_order_id = $bon ORDER BY product_id"))
         // The supplier is owed the net
         assertEquals(2340.0, double("SELECT s.balance FROM suppliers s JOIN purchase_orders o ON o.supplier_id = s.id WHERE o.id = $bon"), 0.0)
 
@@ -106,12 +108,11 @@ class PurchaseRemiseTest {
 
         edit(20.0, pct(10.0))
         assertEquals("1980.0|220.0|10.0", header())
-        assertEquals(listOf(99.0), history())
+        assertEquals(listOf(110.0), history())
 
-        // 2 200 less 100: a unit costs 105
         edit(20.0, da(100.0))
         assertEquals("2100.0|100.0|null", header())
-        assertEquals(listOf(105.0), history())
+        assertEquals(listOf(110.0), history())
 
         // 200 DA off a bon of 110: refused, and the bon stays as it was
         refused { edit(1.0, da(200.0)) }
@@ -138,12 +139,46 @@ class PurchaseRemiseTest {
         assertEquals(1L, double("SELECT COUNT(*) FROM purchase_orders").toLong())
     }
 
-    /** The product's « Historique des prix » shows what a unit really cost. */
+    /** The product's « Historique des prix » shows what a unit really cost, and the supplier's price when a remise lowered it. */
     @Test
-    fun thePriceHistoryShowsTheNetCost() = runBlocking {
+    fun thePriceHistoryShowsTheNetCostAndTheSuppliersPrice() = runBlocking {
         val milk = product(stock = 0.0, cost = 0.0)
         bon(pct(10.0), milk to (10.0 to 110.0))
-        assertEquals(99.0, repository.getPriceMovements(milk).single().unitPrice, 0.0)
+        repository.getPriceMovements(milk).single().let {
+            assertEquals(99.0, it.unitPrice, 0.0)
+            assertEquals(110.0, it.supplierPrice!!, 0.0)
+        }
+        // Without a remise, one price
+        val water = product(stock = 0.0, cost = 0.0)
+        bon(Remise.Typed.NONE, water to (10.0 to 40.0))
+        repository.getPriceMovements(water).single().let {
+            assertEquals(40.0, it.unitPrice, 0.0)
+            assertEquals(null, it.supplierPrice)
+        }
+    }
+
+    /**
+     * The next bon's line starts at what its supplier last charged, before the remise — 110, not the 99 it cost — else what
+     * any supplier last charged, else the product's cost (D5 as amended, owner 2026-12-05).
+     */
+    @Test
+    fun theNextBonStartsAtTheSuppliersPrice() = runBlocking {
+        val milk = product(stock = 0.0, cost = 0.0)
+        val soummam = supplier()
+        val candia = supplier()
+        repository.receivePurchaseOrder(bonFrom(soummam, pct(10.0), milk to (10.0 to 110.0)))
+        assertEquals(99.0, cost(milk), 0.0)
+        assertEquals(110.0, repository.suggestedPurchasePrice(milk, soummam)!!, 0.0)
+
+        // Another supplier's bon, later: each supplier is suggested its own price; one never bought from, the latest
+        bonFrom(candia, Remise.Typed.NONE, milk to (5.0 to 105.0))
+        assertEquals(110.0, repository.suggestedPurchasePrice(milk, soummam)!!, 0.0)
+        assertEquals(105.0, repository.suggestedPurchasePrice(milk, candia)!!, 0.0)
+        assertEquals(105.0, repository.suggestedPurchasePrice(milk, supplier())!!, 0.0)
+        assertEquals(105.0, repository.suggestedPurchasePrice(milk, null)!!, 0.0)
+
+        // Never on a bon: nothing to suggest, the form starts at the product's cost
+        assertEquals(null, repository.suggestedPurchasePrice(product(stock = 0.0, cost = 80.0), soummam))
     }
 
     // ── helpers ──
@@ -160,9 +195,12 @@ class PurchaseRemiseTest {
 
     private fun line(productId: Int, quantity: Double, unitCost: Double) = mapOf("product_id" to productId, "quantity" to quantity, "unit_cost" to unitCost)
 
-    /** A pending bon of [lines] (product to (quantity to unit cost)) with [remise]; its id. */
-    private suspend fun bon(remise: Remise.Typed, vararg lines: Pair<Int, Pair<Double, Double>>): Int {
-        val supplier = (repository.addSupplier(mapOf("name" to "Laiterie ${++names}"))["id"] as Number).toInt()
+    private suspend fun supplier(): Int = (repository.addSupplier(mapOf("name" to "Laiterie ${++names}"))["id"] as Number).toInt()
+
+    /** A pending bon of [lines] (product to (quantity to unit cost)) with [remise], from a new supplier; its id. */
+    private suspend fun bon(remise: Remise.Typed, vararg lines: Pair<Int, Pair<Double, Double>>): Int = bonFrom(supplier(), remise, *lines)
+
+    private suspend fun bonFrom(supplier: Int, remise: Remise.Typed, vararg lines: Pair<Int, Pair<Double, Double>>): Int {
         repository.createPurchaseOrder(
             mapOf("supplier_id" to supplier, "montant_paye" to 0.0, "items" to lines.map { (id, line) -> line(id, line.first, line.second) }),
             remise = remise

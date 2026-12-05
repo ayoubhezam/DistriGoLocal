@@ -130,6 +130,8 @@
     <string name="products_price_no_data">Aucune donnée</string>
     <string name="products_price_average">Moyen</string>
     <string name="products_price_gap">Écart vente − achat</string>
+    <!-- Under a purchase whose bon had a remise: the supplier's unit price before it (docs/remise_plan.md). %1$s: an amount, « 110,00 DA ». -->
+    <string name="products_price_before_remise">Avant remise : %1$s</string>
     <string name="products_price_row_meta">· %1$s · qté %2$s</string>
     <string name="products_unload_failed">Le déchargement a échoué.</string>
     <string name="products_barcodes_other">Autres codes-barres</string>

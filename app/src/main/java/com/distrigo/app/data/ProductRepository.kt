@@ -954,7 +954,8 @@ class ProductRepository(
      * SQLite rather than by callback ordering.
      *
      * [remise] — the supplier's remise on the whole bon, as typed (docs/remise_plan.md, R5): taken off the lines' total,
-     * which then is the net to pay. The lines keep the supplier's prices; the price history gets each line's net cost (D5).
+     * which then is the net to pay. The lines and the price history keep the supplier's prices, which the next bon starts
+     * from (D5 as amended, owner 2026-12-05); each line's net cost is what its receipt gives the product and the stock.
      * The business's « Remise maximale » is for sales only (owner, 2026-12-05): a supplier's remise is not a rep's choice.
      */
     suspend fun createPurchaseOrder(order: Map<String, Any?>, draftId: Int? = null, remise: Remise.Typed = Remise.Typed.NONE): Map<String, Any> {
@@ -972,7 +973,6 @@ class ProductRepository(
             requireDocumentAmounts(itemsList, "unit_cost", montantPaye, gross)
             val applied = requireRemise(remise, gross, maximum = null)
             val total = Remise.net(gross, applied)
-            val unitNets = purchaseUnitNets(itemsList, lineTotals, applied.amount)
             val supplierEntity = supplierDao.getSupplierById(supplierId)
             val supplierName   = supplierEntity?.name
             val supplierImageUri = supplierEntity?.image_uri
@@ -990,7 +990,7 @@ class ProductRepository(
             val itemEntities = mutableListOf<PurchaseOrderItemEntity>()
             val historyEntities = mutableListOf<PriceHistoryEntity>()
 
-            for ((index, map) in itemsList.withIndex()) {
+            for (map in itemsList) {
                 val productId = (map["product_id"] as Number).toInt()
                 val quantity = map.lineQuantity()
                 val unitCost = (map["unit_cost"] as Number).toDouble()
@@ -1011,8 +1011,9 @@ class ProductRepository(
                 )
                 historyEntities.add(
                     PriceHistoryEntity(
-                        // What a unit really cost once the bon's remise is shared out (D5): the price the form suggests next
-                        product_id = productId, unit_cost = unitNets[index],
+                        // The supplier's price, before the bon's remise: what the form suggests next (D5 as amended), so
+                        // a remise the supplier gives again is not taken off twice
+                        product_id = productId, unit_cost = unitCost,
                         date = date, created_at = now, supplier_name = supplierName ?: "",
                         purchase_order_id = orderId
                     )
@@ -1125,14 +1126,13 @@ class ProductRepository(
             requireDocumentAmounts(itemsList, "unit_cost", montantPaye, gross)
             val applied = requireRemise(remise, gross, maximum = null)
             val total = Remise.net(gross, applied)
-            val unitNets = purchaseUnitNets(itemsList, lineTotals, applied.amount)
             db.purchaseDao().deleteItemsForOrder(id)
 
             val now = java.time.Instant.now().toString()
             val itemEntities = mutableListOf<PurchaseOrderItemEntity>()
             val historyEntities = mutableListOf<PriceHistoryEntity>()
 
-            for ((index, map) in itemsList.withIndex()) {
+            for (map in itemsList) {
                 val productId = (map["product_id"] as Number).toInt()
                 val quantity = map.lineQuantity()
                 val unitCost = (map["unit_cost"] as Number).toDouble()
@@ -1153,7 +1153,7 @@ class ProductRepository(
                 )
                 historyEntities.add(
                     PriceHistoryEntity(
-                        product_id = productId, unit_cost = unitNets[index],
+                        product_id = productId, unit_cost = unitCost,
                         date = existing.date, created_at = now, supplier_name = supplierName,
                         purchase_order_id = id
                     )
@@ -1252,9 +1252,19 @@ class ProductRepository(
                 party         = row.party.orEmpty().ifBlank { "—" },
                 date          = row.dated_at,
                 unitPrice     = row.unit_price,
-                quantity      = row.quantity
+                quantity      = row.quantity,
+                supplierPrice = row.supplier_price
             )
         }.withDeltas()
+
+    /**
+     * The price a new bon line of [productId] starts at: what [supplierId] last charged for it on a bon line, before any
+     * remise — else what any supplier last charged — or null when it was never bought on a bon, and the product's cost is
+     * the start. The supplier's price rather than the cost, which a remise lowers: taken again off the next bon's lines, a
+     * remise the supplier always gives would be counted twice (docs/remise_plan.md, D5 as amended; owner 2026-12-05).
+     */
+    suspend fun suggestedPurchasePrice(productId: Int, supplierId: Int?): Double? =
+        db.purchaseDao().lastLinePrice(productId, supplierId ?: -1)
 
     suspend fun getProductPriceHistory(id: Int): List<PriceHistory> {
         return db.purchaseDao().getPriceHistoryForProduct(id).map { it.toPriceHistory() }
@@ -1374,15 +1384,6 @@ class ProductRepository(
         }
         return Remise.apply(typed, gross)
     }
-
-    /**
-     * A purchase's lines' unit costs once its [remise] is shared out over [lineTotals] (Remise.lineNets), in the lines' order:
-     * what the price history records (docs/remise_plan.md, D5). The receipt shares it the same way, over the lines as stored.
-     */
-    private fun purchaseUnitNets(items: List<Map<String, Any?>>, lineTotals: List<Double>, remise: Double): List<Double> =
-        Remise.lineNets(lineTotals, remise).mapIndexed { i, net ->
-            if (remise > 0) Remise.unitCost(net, items[i].lineQuantity()) else (items[i]["unit_cost"] as Number).toDouble()
-        }
 
     private fun requirePayment(amount: Double) {
         if (!(amount > 0)) refuse(R.string.error_amount_positive)

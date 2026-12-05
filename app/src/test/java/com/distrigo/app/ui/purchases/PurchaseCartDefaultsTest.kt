@@ -28,6 +28,15 @@ class PurchaseCartDefaultsTest {
         assertEquals(200.0, item.unitCost, 0.0)
     }
 
+    /** With the supplier's last price (docs/remise_plan.md, D5 as amended): that, before any remise, not the cost. */
+    @Test
+    fun `a line starts at the supplier's price when there is one`() {
+        val item = newPurchaseCartItem(product("pièce", packSize = 30), unitCost = 110.0)
+
+        assertEquals(110.0, item.unitCost, 0.0)
+        assertEquals(30.0, item.quantity, 0.0)
+    }
+
     @Test
     fun `piece with pack size 0 falls back to 1 instead of a zero line`() {
         val item = newPurchaseCartItem(product("pièce", packSize = 0))

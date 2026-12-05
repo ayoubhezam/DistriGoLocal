@@ -73,7 +73,6 @@ import com.distrigo.app.ui.purchases.PurchaseViewModel
 import com.distrigo.app.ui.purchases.Step1Fournisseur
 import com.distrigo.app.ui.purchases.Step3Validation
 import com.distrigo.app.ui.common.formatQty
-import com.distrigo.app.ui.purchases.newPurchaseCartItem
 import com.distrigo.app.ui.purchases.withNbColis
 import com.distrigo.app.ui.purchases.withUniteParColis
 import com.distrigo.app.ui.purchases.ProductListFilters
@@ -543,11 +542,9 @@ fun NavGraphBuilder.purchaseFormGraph(
             LaunchedEffect(pendingNewProductId) {
                 val id = pendingNewProductId ?: return@LaunchedEffect
                 val newProduct = session.liveProduct(id) ?: return@LaunchedEffect
-                if (cartItems.none { it.product.id == id }) {
-                    // Seeded exactly as a tap on the list is, so a product starts with the same
-                    // line however it reached the cart.
-                    session.setFormCartItems(cartItems + newPurchaseCartItem(newProduct))
-                }
+                // Seeded exactly as a tap on the list is, so a product starts with the same
+                // line however it reached the cart.
+                session.addToCart(newProduct)
                 pendingNewProductId = null
             }
 
@@ -731,7 +728,8 @@ fun NavGraphBuilder.purchaseFormGraph(
                                                 // One colis to start: for a `pièce` product
                                                 // that is its catalogue packaging, still editable
                                                 // for this bon. A carton line is built as before.
-                                                session.setFormCartItems(cartItems + newPurchaseCartItem(product))
+                                                // At the supplier's last price (docs/remise_plan.md, D5 as amended)
+                                                session.addToCart(product)
                                             },
                                             modifier = Modifier.size(40.dp).clip(DsShapes.medium).background(DsColors.PrimaryDark)
                                         ) {

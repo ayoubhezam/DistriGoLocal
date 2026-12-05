@@ -23,7 +23,8 @@ internal fun Product.defaultUniteParColis(): Int =
     if (unit_type == "pièce") pack_size.takeIf { it > 0 } ?: 1 else 1
 
 /**
- * A product's first line in the cart: one colis, at the catalogue purchase price.
+ * A product's first line in the cart: one colis, at [unitCost] — what its supplier last charged for it
+ * (ProductRepository.suggestedPurchasePrice), else the catalogue purchase price.
  *
  * A starting point only. Every field stays editable for this bon, and nothing here is written back
  * to the product: the same product has been received as 2, 12, 25 and 50 to a colis, and a
@@ -32,12 +33,12 @@ internal fun Product.defaultUniteParColis(): Int =
  * Resumed drafts and edits of a committed bon never come through here. They carry their stored
  * values verbatim, so a later change to `pack_size` cannot reach a line that already exists.
  */
-internal fun newPurchaseCartItem(product: Product): CartItem {
+internal fun newPurchaseCartItem(product: Product, unitCost: Double = product.purchase_price): CartItem {
     val uniteParColis = product.defaultUniteParColis()
     return CartItem(
         product       = product,
         quantity      = 1.0 * uniteParColis,
-        unitCost      = product.purchase_price,
+        unitCost      = unitCost,
         nbColis       = 1.0,
         uniteParColis = uniteParColis
     )

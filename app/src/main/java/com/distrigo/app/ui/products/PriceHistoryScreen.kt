@@ -394,6 +394,13 @@ private fun MovementRow(movement: PriceMovement) {
                 movement.documentLabel,
                 fontSize = DsTextSize.caption, color = DsColors.TextTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
+            // A purchase on a bon with a remise: the price is what a unit really cost; the supplier's own price beside it
+            movement.supplierPrice?.let { price ->
+                Text(
+                    stringResource(R.string.products_price_before_remise, money.da(price)),
+                    fontSize = DsTextSize.caption, color = DsColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(money.da(movement.unitPrice), fontSize = DsTextSize.body, fontWeight = FontWeight.SemiBold, color = DsColors.PrimaryDark)

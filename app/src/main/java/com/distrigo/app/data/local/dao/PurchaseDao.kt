@@ -113,6 +113,19 @@ interface PurchaseDao {
     @Query("DELETE FROM price_history WHERE purchase_order_id = :orderId")
     suspend fun deletePriceHistoryForOrder(orderId: Int)
 
+    /**
+     * The unit price of [productId]'s latest bon line, as the supplier charged it (before the bon's remise): [supplierId]'s
+     * latest first, else any supplier's; null if it was never on a bon. A bon from before instants is dated by its day.
+     */
+    @Query(
+        "SELECT i.unit_cost FROM purchase_order_items i JOIN purchase_orders o ON o.id = i.purchase_order_id " +
+            "WHERE i.product_id = :productId " +
+            "ORDER BY (o.supplier_id = :supplierId) DESC, " +
+            "CASE WHEN COALESCE(o.created_at, '') GLOB '????-??-??T*' THEN o.created_at ELSE o.date END DESC, o.id DESC, i.id DESC " +
+            "LIMIT 1"
+    )
+    suspend fun lastLinePrice(productId: Int, supplierId: Int): Double?
+
     @Query("SELECT * FROM price_history WHERE product_id = :productId ORDER BY created_at DESC")
     suspend fun getPriceHistoryForProduct(productId: Int): List<PriceHistoryEntity>
 

@@ -21,7 +21,7 @@ A remise on the whole document, typed as an amount in DA or as a percentage:
 | D2 | Arabic: Remise « تخفيض », Total après remise « المجموع بعد التخفيض », Net à payer « الصافي للدفع » (glossary). |
 | D3 | Until the Timbre exists the block shows Total / − Remise / Net à payer; with no remise, the single « Total » row as today. |
 | D4 | The switch forbidding remises to reps comes later, with roles. A maximum % is built now, for everyone. |
-| D5 | Achats: the price history (and so the suggested purchase price) records the net cost. |
+| D5 | Achats: the net cost goes to the CMUP / last price, the margin, the stock value and the price shown in « Historique des prix ». **Amended 2026-12-05:** the suggested purchase price (the next bon's line, the form's price chips, the `price_history` table) is the supplier's line price before the remise, so a remise the supplier gives again is not counted twice; « Historique des prix » shows « Avant remise : 110,00 DA » under a discounted purchase. |
 | D6 | The « Lignes de vente » export gets a « Net (DA) » column: each line's share after the remise. |
 | D7 | (2026-12-05) « Remise maximale » applies to sales only, « Sans limite » by default: a supplier's remise is not a rep's choice. |
 

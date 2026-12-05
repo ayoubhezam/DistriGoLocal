@@ -36,6 +36,11 @@ data class PriceMovement(
     val unitPrice  : Double,
     val quantity   : Double,
     val delta      : Double? = null,
+    /**
+     * A purchase's unit price as the supplier charged it, when the bon's remise made [unitPrice] — what a unit really
+     * cost — lower (docs/remise_plan.md); null otherwise, and for a sale.
+     */
+    val supplierPrice : Double? = null,
 )
 
 /**

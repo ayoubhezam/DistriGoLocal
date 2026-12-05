@@ -128,6 +128,19 @@ class PurchaseFormSessionViewModel @Inject constructor(
     /** One live product, once: a product just created from Step 02, to put in the cart. */
     suspend fun liveProduct(id: Int): Product? = productRepository.getLiveProduct(id)
 
+    /**
+     * Puts [product] in the cart at one colis, priced at what the bon's supplier last charged for it before any remise
+     * (else any supplier, else its cost; docs/remise_plan.md, D5 as amended). Once: a second tap while the price is read
+     * finds it in the cart and adds nothing.
+     */
+    fun addToCart(product: Product) {
+        viewModelScope.launch {
+            val price = productRepository.suggestedPurchasePrice(product.id, _formSupplier.value?.id) ?: product.purchase_price
+            val items = _formCartItems.value
+            if (items.none { it.product.id == product.id }) setFormCartItems(items + newPurchaseCartItem(product, price))
+        }
+    }
+
     // ── Session state ────────────────────────────────────────────────────────
 
     /**

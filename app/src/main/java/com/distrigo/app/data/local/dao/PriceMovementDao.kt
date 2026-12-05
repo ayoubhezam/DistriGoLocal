@@ -13,6 +13,8 @@ data class PriceMovementRow(
     val dated_at: String,
     val unit_price: Double,
     val quantity: Double,
+    /** A purchase's price as the supplier charged it, when the bon's remise made [unit_price] lower; null otherwise. */
+    val supplier_price: Double?,
 )
 
 /**
@@ -33,14 +35,14 @@ interface PriceMovementDao {
             "CASE WHEN COALESCE(o.created_at, '') GLOB '????-??-??T*' THEN o.created_at ELSE o.date END AS dated_at, " +
             // What a unit really cost after the bon's remise (docs/remise_plan.md, D5): the supplier's price in proportion
             "CASE WHEN o.remise > 0 THEN ROUND(i.unit_cost * o.total / (o.total + o.remise), 2) ELSE i.unit_cost END AS unit_price, " +
-            "i.quantity AS quantity " +
+            "i.quantity AS quantity, CASE WHEN o.remise > 0 THEN i.unit_cost END AS supplier_price " +
             "FROM purchase_order_items i JOIN purchase_orders o ON o.id = i.purchase_order_id " +
             "WHERE i.product_id = :productId " +
             "UNION ALL " +
             "SELECT 'vente' AS kind, v.id AS document_id, " +
             "(SELECT $NUMBER_LABEL_SQL FROM ventes WHERE ventes.id = v.id) AS document_label, " +
             "COALESCE(v.client_name, c.name) AS party, " +
-            "v.created_at AS dated_at, it.unit_price AS unit_price, it.quantity AS quantity " +
+            "v.created_at AS dated_at, it.unit_price AS unit_price, it.quantity AS quantity, NULL AS supplier_price " +
             "FROM vente_items it JOIN ventes v ON v.id = it.vente_id " +
             "LEFT JOIN clients c ON c.id = v.client_id " +
             "WHERE it.product_id = :productId " +
