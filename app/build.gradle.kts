@@ -127,6 +127,18 @@ android {
     }
 }
 
+// The Business pilot's numbers (docs/branching.md §6), on business/s1 only: versionCode 10 000 + PILOT_BUILD, above
+// every Solo build, so neither Android nor Play can put a Solo build over a pilot one; versionName the Solo version
+// merged, then -b<n> (1.0.4-b1). defaultConfig's two lines above stay main's, so its version bumps merge cleanly.
+// main has no pilot.properties: Solo's numbers are untouched there.
+rootProject.file("pilot.properties").takeIf { it.exists() }?.let { file ->
+    val pilotBuild = Properties().apply { file.inputStream().use { load(it) } }
+        .getProperty("PILOT_BUILD")?.trim()?.toIntOrNull()
+        ?: throw GradleException("pilot.properties: PILOT_BUILD must be a whole number")
+    android.defaultConfig.versionCode = 10_000 + pilotBuild
+    android.defaultConfig.versionName = "${android.defaultConfig.versionName}-b$pilotBuild"
+}
+
 // Room schema export. Until now every version bump relied on fallbackToDestructiveMigration(),
 // so no schema was ever recorded and the on-device v32 DDL is not recoverable from this repo.
 // Exporting from 33 onward is what makes the generated CREATE TABLE available to copy verbatim
