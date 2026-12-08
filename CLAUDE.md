@@ -64,6 +64,8 @@ RetoursClient, RetoursFournisseur, Produit.
 - Bump the version *before* compiling an entity change (the schema export would overwrite the
   previous version's JSON). New `ALTER TABLE` columns go last in the entity. Drop triggers
   (`ChangeTracking.kt`) before rebuilding a table.
+- Schema changes (version, migrations, entities, `app/schemas`, `supabase/migrations`) are committed only on `main`,
+  never on `business/s1`, even for Business: `docs/branching.md`.
 
 ## Text and languages
 
