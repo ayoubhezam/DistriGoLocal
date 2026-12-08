@@ -171,9 +171,9 @@ git push origin business/s1
 
   Android refuses to install a lower `versionCode` over a higher one, and Google Play gives testers the highest code
   among the tracks they can see. So a pilot phone can never be handed an older Solo build by mistake.
-- This numbering is a small block on `business/s1` in `app/build.gradle.kts` that reads a `pilot.properties` file.
-  It sits outside `defaultConfig`'s two version lines, so `main`'s version bumps still merge without conflict. It is
-  set up once, with the branch.
+- This numbering is a small block on `business/s1` in `app/build.gradle.kts`, after the `android {}` block, that reads
+  `PILOT_BUILD` from `pilot.properties` (0 until the first pilot build). It sits outside `defaultConfig`'s two version
+  lines, so `main`'s version bumps still merge without conflict.
 - **Distribution:** while Solo is installed by APK, the pilot is an APK signed with the release key, as 1.0.4 was.
   Once Solo is on Google Play with Play App Signing, the pilot must move to a Play **closed testing** track. A
   sideloaded APK cannot update a Play install.
@@ -188,7 +188,8 @@ git push origin business/s1
    - after the build, `git status --porcelain app/schemas` is empty, which proves the code compiles to `main`'s
      schema.
 
-   The check is worth turning into a script (`tools/branch_guard.sh`) when the branch is created.
+   `tools/branch_guard.sh` on `business/s1` runs steps 1–2. Run it before the build, again with `--after-build`
+   after it, and with `--commits` before a push while a schema draft is open in the working tree.
 3. Unit tests pass. If this build carries a database version the previous pilot build didn't, `MigrationTest` is run
    on a device too.
 4. **The upgrade walk**, under the same condition: install the latest Solo release on a test phone with data, install
