@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Business pilot (docs/sync_plan.md §12, docs/p1_plan.md). French in values/strings_pilot.xml. -->
+<resources>
+    <!-- Debug builds only: the role set by hand (PilotDebugCard) -->
+    <string name="pilot_debug_title">DEBUG · الدور في تجربة Business</string>
+    <string name="pilot_debug_body">يمنح هذا الهاتف دورًا إلى أن يمنحه الترخيص. « بدون »: الترخيص هو الذي يحدد.</string>
+    <string name="pilot_role_none">بدون</string>
+    <string name="pilot_role_manager">المسيّر</string>
+    <string name="pilot_role_test_rep">مندوب تجريبي</string>
+    <string name="pilot_role_rep">مندوب تجاري</string>
+    <string name="pilot_debug_in_force">المعمول به: %1$s · %2$s</string>
+</resources>

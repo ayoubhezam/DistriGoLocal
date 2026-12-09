@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Business pilot (docs/sync_plan.md §12, docs/p1_plan.md). Arabic in values-ar/strings_pilot.xml. -->
+<resources>
+    <!-- Debug builds only: the role set by hand (PilotDebugCard) -->
+    <string name="pilot_debug_title">DEBUG · Rôle du pilote Business</string>
+    <string name="pilot_debug_body">Donne un rôle à ce téléphone jusqu\'à ce que la licence le donne. « Aucun » : c\'est la licence qui décide.</string>
+    <string name="pilot_role_none">Aucun</string>
+    <string name="pilot_role_manager">Gérant</string>
+    <string name="pilot_role_test_rep">Vendeur test</string>
+    <string name="pilot_role_rep">Vendeur</string>
+    <string name="pilot_debug_in_force">En vigueur : %1$s · %2$s</string>
+</resources>

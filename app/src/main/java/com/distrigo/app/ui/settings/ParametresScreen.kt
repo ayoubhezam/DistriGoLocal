@@ -150,7 +150,11 @@ fun ParametresScreen(
             }
 
             // Absent from release builds: BuildConfig.DEBUG is a compile-time false there.
-            if (BuildConfig.DEBUG) StressDataCard()
+            if (BuildConfig.DEBUG) {
+                StressDataCard()
+                Spacer(Modifier.height(DsSpacing.sm))
+                PilotDebugCard()
+            }
         }
     }
 }

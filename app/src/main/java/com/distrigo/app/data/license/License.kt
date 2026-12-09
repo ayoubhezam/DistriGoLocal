@@ -40,6 +40,11 @@ data class License(
     val seq: Long,
     /** The token itself, as stored. */
     val token: String,
+    /**
+     * The member's role in the business (`role`: owner, manager, supervisor or rep; docs/sync_plan.md §3.3), for the
+     * Business pilot (PilotIdentity). Null on every license issued so far, so every Solo phone has no role.
+     */
+    val role: String? = null,
 ) {
     override fun toString(): String = "License(plan=$plan, seq=$seq, validTo=$validTo, offlineUntil=$offlineUntil)"
 
@@ -71,6 +76,7 @@ data class License(
                     maxReboots = claims.claimNumber("mb")?.toInt() ?: return null,
                     seq = claims.claimNumber("seq") ?: return null,
                     token = token,
+                    role = claims.claimText("role"),
                 )
             } catch (e: RuntimeException) {
                 // A number that is not a whole one, or one too large to be a time.
