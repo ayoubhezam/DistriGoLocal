@@ -1,6 +1,7 @@
 # DistriGo: shared database on Supabase, offline-first with Room — plan
 
 Status: **decisions taken 2026-11-13 (§2); no code written yet; implementation starts at S1 on the owner's word.**
+**2026-12-09: the Business pilot (§12) comes first: a part of S1–S8 with its own decisions, built on `business/s1`.**
 Written 2026-11-13 from a review of the Room entities, the trigger layer, the repositories, the auth and license code
 and `supabase/`. This is the "architectural proposal agreed before any code" that Phase 4 was waiting for.
 
@@ -61,7 +62,7 @@ a feature of a Business plan (the license's `feat` claim), not a new app.
 | **D3** | Camions | One per rep. A rep's phone is the only one that sells from it. |
 | **D4** | Corrections | Until a document has been sent, its author edits or deletes it as today. Once sent, a rep **voids** it (annulation) and records a new one; only an owner or manager edits a sent document. |
 | **D5** | Numbers | Printed offline, prefixed with the rep's code: `V-R03-000124`. No business-wide sequence for now; if factures need one later, the server assigns it at sync, beside the printed number. |
-| **D6** | What a rep may do | Three switches of the business, with these defaults: create clients **yes**, sell on credit **yes**, change a line's price **no**. D6 had no recommendation in the proposal: the defaults are mine, and each is a switch the owner can flip. |
+| **D6** | What a rep may do | Three switches of the business, with these defaults: create clients **yes**, sell on credit **yes**, change a line's price **no**. Confirmed by the owner 2026-12-09, with a fourth: give a remise **no** (§12.3). Each is a switch the owner can flip. |
 
 ---
 
@@ -400,3 +401,125 @@ The rep version's screens and features are designed next, with the owner, and la
 - Server changes are migrations in `supabase/migrations`, each with its SQL test; the app's role is given nothing it
   does not need.
 - Debug builds while building, one benchmark at the end; two phones (or a phone and an emulator) for every sync walk.
+
+---
+
+## 12. Pilot
+
+Status: **decided 2026-12-09** (owner: the 7 recommendations of 2026-12-08 approved). Built on `business/s1`; every
+schema change is made on `main` first (`docs/branching.md` §3). No code written yet.
+
+The first Business customer is a distributor whose reps do cash van sales. Everything runs on phones: one app with
+roles, the manager on their phone, the reps joining with a code. The pilot is the smallest part of S1–S8 that covers
+these needs, plus two new pieces (§12.5, §12.6). Where this section differs from §2–§10, it holds for the pilot; the
+rest of the plan is unchanged and comes later.
+
+### 12.1 What the customer needs
+
+1. Each rep sells from their camion offline (the app already does).
+2. On their phone, the manager sees each rep's sales, payments and camion stock, and where each bon was made.
+3. A rep sees only what the manager allows: no purchase prices, margins, purchases, suppliers or settings.
+4. The manager manages products, prices and clients, and they reach the reps' phones.
+5. For each tournée, the manager sees when it started and closed, the first and last bon, clients visited against
+   planned, the totals and each bon on a map, with times a rep cannot fake.
+
+### 12.2 Rules
+
+1. **One writer per record.** Two phones never edit the same record. A rep writes their own bons, encaissements,
+   client returns and tournées, and only adds clients; the manager writes the catalogue, prices, clients and
+   chargements. Merges and edits across phones (most of S7) are not needed.
+2. **The manager's phone is the central device.** It keeps the complete books, as Solo does today. The server relays:
+   the reps' documents up to it, the catalogue and the chargements down to the reps.
+3. **Costs and purchase prices never leave the manager's phone**, not even to the server: no cost side tables (§4.3)
+   in the pilot. A rep's line gets its cost on the manager's phone when it arrives, from the manager's product cost,
+   marked estimated (`cost_estimated`).
+4. **Times come from a trusted clock** (`TrustedClock`), never from the phone's editable time alone (§12.5).
+5. **GPS is saved with every bon** a rep records (§12.6).
+6. **A tournée's start and end times are recorded**, with trusted times.
+7. **Each rep sees only what their role allows.** `RolePolicy` shapes the screens; what a role must not see is never
+   sent to its phone (§5, rule 1).
+
+### 12.3 Decisions (owner, 2026-12-09)
+
+| | Question | Decision |
+|---|---|---|
+| **PD1** | Who records chargements and unloading | The manager's phone; they are sent down to the rep. A rep who declared their own load could under-declare it. |
+| **PD2** | A client's debt on a rep's phone | The server's figure: the sum of all the client's documents, the manager's own ventes, encaissements and returns included, plus the rep's bons not yet sent. Replaces D2's headers for the pilot. |
+| **PD3** | Which clients a rep sees | Every client of the business. Limiting reps to their secteurs (§3.1) waits. |
+| **PD4** | What a rep may do (D6) | Confirmed: create clients **yes**, sell on credit **yes**, change a line's price **no**, give a remise **no**. |
+| **PD5** | Corrections | Until a document is sent, its author edits or deletes it as today; once sent, it is locked. A bon is then corrected by a client return plus a new bon. Voiding (D4) waits. |
+| **PD6** | A bon without a GPS fix | Saved and flagged, never refused. |
+| **PD7** | Tournées | The rep starts one by picking secteurs. The planned clients are fixed at the start; the rep can add clients, not remove them. Tournées planned by the manager wait. |
+
+### 12.4 What moves where
+
+| From → to | What |
+|---|---|
+| Rep → server | their bons, encaissements, client returns, tournées (with their clients and visits), the clients they create |
+| Server → rep | the catalogue without costs, clients, secteurs, the settings a rep needs, the chargements made for their camion, each client's debt (PD2) |
+| Manager → server | the catalogue, prices, clients, secteurs, chargements, and the manager's own ventes, encaissements and returns (PD2 needs them) |
+| Server → manager | everything the reps send |
+
+The camion is the rep (D3): one camion per rep, and only that rep's phone sells from it. On a rep's phone the dépôt is
+hidden and `DepotStockGuard` checks the camion only.
+
+### 12.5 Trusted times
+
+Each stamp (a tournée's start and close, a bon, an encaissement, a client visit) saves three things: the phone's time,
+the `TrustedClock` floor (a time the phone has provably reached), and the phone's uptime counter (`elapsedRealtime`)
+with its boot count. On upload the phone also sends its counter at that moment, and the server turns each stamp into
+its own time:
+
+| Case | What the manager sees |
+|---|---|
+| No reboot since the stamp | The exact time: the server's time at upload minus the uptime passed since the stamp. Changing the phone's date changes nothing. |
+| A reboot in between | The earliest time the phone can prove (the floor), marked « ≈ ». |
+| The phone's date off by more than 5 minutes, or set by hand | A badge on the stamp. |
+
+### 12.6 GPS on bons
+
+Location starts when the bon's client is picked. The bon saves the best fix it has: position, accuracy, age and a
+fake-location flag. A missing fix never blocks a sale; the bon is flagged (PD6). On the manager's map each pin is
+compared with the client's saved position. Only rep phones record a position; a Solo phone never asks for one. The app
+already declares the location permission and has `play-services-location` and `TourneeMap`.
+
+### 12.7 Phases
+
+Each phase stops for the owner's check, as in §10.
+
+| | What | From the plan | Days |
+|---|---|---|---|
+| **P1** | App groundwork, no server: who made each document and each tournée, one open tournée per rep, « Effectué par » from the signed-in profile, documents locked once sent or made on another phone, unsent deletes kept. **New:** the GPS and trusted-time columns, recorded on rep phones only | Part of S1 | 4–5 |
+| **P2** | Server: about 22 tables (catalogue without costs, clients, secteurs, part of the settings, sales documents, tournées, chargements, camions); access rules for owner, manager and rep with SQL tests; upload functions for 5 document types; the client-debt function; the time check | Part of S2 | 5–6 |
+| **P3** | Members: join code, the role in the license, « Vendeurs » screen, `RolePolicy` (a rep sees Tournée, Clients, Encaissements, Retours, Stock camion, the printer and the language), the location notice when joining | S3 without supervisors or rep codes | 5–6 |
+| **P4** | Upload: sync marks, the background job, photos, the manager's first upload, the reps' documents, the sync status screen | Part of S4 | 5–6 |
+| **P5** | Download: applying what comes down; a rep gets the catalogue, clients, their chargements and client debts; the manager gets the reps' documents and fills each line's cost (rule 3) | S5, and the manager's half of S6 | 6–7 |
+| **P6** | The manager's screens: Vendeurs overview, a rep filter on lists, camion stock per rep, the tournée detail (start and close, first and last bon, planned against visited, totals, a pin per bon); the chargement form picks the camion | New | 4–5 |
+| **P7** | Locking a removed rep's phone, restore blocked on a Business phone, sync in Diagnostic, a light security check reading the server as a rep, a 3-phone walk in French and Arabic, a privacy-policy line, the customer's build | Parts of S8 | 3–4 |
+
+About 33–39 working days (7–8 weeks), the owner's checks not counted. A rep phone can join after P3 (empty); a day
+sold on two rep phones reaches the manager's after P5; the customer starts after P6.
+
+### 12.8 What waits
+
+- **S1:** voiding (PD5), perte photos in the image store, commission per rep.
+- **S2:** purchases, suppliers, price history, inventaire, pertes, charges and commission on the server; the cost side
+  tables (rule 3).
+- **S3:** supervisors; rep codes in bon numbers (numbers already carry each phone's four characters, and the manager
+  sees the rep's name beside them). No Business product on Play yet: the plan is granted by a code from Administration.
+- **S4:** uploading the full history (purchases, dépôt movements, the stress data).
+- **S5:** limiting reps to their secteurs (PD3).
+- **S6:** D2's headers (PD2), dépôt stock on a rep's phone, the rework of stock counting on a rep's phone.
+- **S7:** void and edits across phones, the dépôt oversell alert, the inventory lock, restore on a syncing phone
+  (blocked in the pilot), costs filled on the server.
+- **S8:** the supervisor's scope, the commission job, live updates.
+- Pertes recorded by reps: the manager records them at unloading. Desktop and the KMP plan are not needed.
+
+### 12.9 Solo stays unchanged
+
+- Everything new depends on the role in the license. A Solo license has no role: no sync job, no join, no location
+  prompt, every menu as today.
+- Solo receives only the pilot's schema: nullable columns added last, landed on `main` (`docs/branching.md` §3).
+  « One open tournée per rep » is today's rule when there is no rep.
+- The server only gains tables and functions; Solo phones never call them.
+- Checked with the migration tests, a restore of an old backup and a Solo walk on the benchmark build.
