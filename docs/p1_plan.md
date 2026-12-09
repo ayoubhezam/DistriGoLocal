@@ -109,6 +109,23 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
      tournée.
   2. Set the emulator's date back by hand and sell again.
   3. I show you the stamps: the last one shows the date set by hand and a phone time behind the floor.
+- **As built (`business/s1`, P1.4):** `TrustStamper` (from `di/PilotModule.kt`) reads `LicenseManager.trustedTime()`
+  and `AndroidClocks`; `TimeReading.stamp(kind, subject)` makes the row. Only the « Vendeur » role stamps.
+  - The time is read **before** each transaction, never inside it: `LicenseManager` holds its lock while it writes to
+    the database through the gate, so reading the clock inside a transaction could deadlock. A write that is then
+    refused has read the time for nothing and writes no stamp (its transaction rolls back).
+  - Subjects: the tournée's uuid for start and close, the client's uuid for a visit, the bon's, the encaissement's and
+    the return's own uuid.
+  - `markTourneeClientVisited` is now one transaction (status and stamp together). It is called by « Marquer sans
+    vente » and again by each tournée sale, and it moves `visited_at` each time, so a client visited then sold to has
+    two `visit` stamps: one per write, the history `visited_at` itself does not keep.
+  - Deleting a tournée deletes its two stamps too, beside the bon, encaissement and return deletes.
+  - Tests: `TrustStamperTest` (6 unit) and `TrustStampsTest` (5 on the emulator, a whole rep's day included, the close
+    under « Consultation seule »).
+  - Walk (emulator, 2026-12-09): the seven stamps of a rep's day with automatic time, then a dépôt sale with the date
+    set 3 h back by hand: `auto_time` false, phone time 179.5 min behind the floor. Set 2 days back, the app is in
+    « Consultation seule » and refuses the sale (`CLOCK_BLOCK` = 24 h, existing rule): a stamp can only show a lag
+    under 24 h.
 
 ### P1.5 GPS on a rep's bon
 

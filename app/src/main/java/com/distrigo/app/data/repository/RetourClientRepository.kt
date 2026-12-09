@@ -17,6 +17,10 @@ import com.distrigo.app.data.model.Quantity
 import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.pilot.Authorship
 import com.distrigo.app.data.pilot.PilotIdentity
+import com.distrigo.app.data.pilot.PilotRole
+import com.distrigo.app.data.pilot.TrustStampKind
+import com.distrigo.app.data.pilot.TrustStamper
+import com.distrigo.app.data.local.entity.newRowUuid
 import com.distrigo.app.data.model.numberLabel
 import com.distrigo.app.R
 
@@ -24,6 +28,8 @@ class RetourClientRepository(
     private val db: AppDatabase,
     /** Who records on this phone, read at each write (Business pilot, docs/p1_plan.md P1.2). Solo: [PilotIdentity.NONE]. */
     private val pilot: () -> PilotIdentity = { PilotIdentity.NONE },
+    /** Reads the time for a rep's stamps (docs/p1_plan.md P1.4). Solo, and tests that don't stamp: none. */
+    private val stamper: () -> TrustStamper? = { null },
 ) {
     private val retourDao  = db.retourClientDao()
     private val productDao = db.productDao()
@@ -135,6 +141,8 @@ class RetourClientRepository(
 
         val saleLines = retourDao.getSaleLinesWithReturned(venteId).associateBy { it.vente_item_id }
         val productIds = items.mapNotNull { saleLines[(it["vente_item_id"] as Number).toInt()]?.product_id }
+        // A rep's stamp: the time is read before the transaction, never inside (TrustStamper)
+        val time = if (pilot().role == PilotRole.REP) stamper()?.read() else null
         return DepotStockGuard(db).guardOrError(productIds) {
             val client = clientDao.getClientById(clientId)
                 ?: refuse(R.string.error_client_not_found, clientId)
@@ -191,13 +199,16 @@ class RetourClientRepository(
             }
             val total = Amount.documentTotal(refunds)
 
+            val retourUuid = newRowUuid()
             val retourId = retourDao.insertRetour(
                 RetourClientEntity(
+                    uuid = retourUuid,
                     client_id = clientId, tournee_id = null, date = date, motif = documentMotif, note = note,
                     total = total, created_at = now, vente_id = venteId, emplacement = emplacement,
                     created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
+            if (time != null) db.trustStampDao().insert(time.stamp(TrustStampKind.RETOUR, retourUuid))
 
             val itemEntities = lines.mapIndexed { index, line ->
                 val product    = line.product
@@ -275,6 +286,7 @@ class RetourClientRepository(
             // And the return's own movements, which takes back what it brought in.
             db.stockMovementDao().deleteBySource("retour_client", id)
             retourDao.deleteItemsForRetour(id)
+            db.trustStampDao().deleteForSubject(retour.uuid)
             retourDao.deleteRetourById(id)
             clientDao.recomputeBalance(retour.client_id)
             mapOf("message" to "Retour supprimé, stock restauré")

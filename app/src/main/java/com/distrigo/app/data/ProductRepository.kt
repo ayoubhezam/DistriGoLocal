@@ -48,6 +48,10 @@ import com.distrigo.app.data.model.CostMethod
 import com.distrigo.app.core.format.percentText
 import com.distrigo.app.data.pilot.Authorship
 import com.distrigo.app.data.pilot.OpenTourneeScope
+import com.distrigo.app.data.pilot.PilotRole
+import com.distrigo.app.data.pilot.TimeReading
+import com.distrigo.app.data.pilot.TrustStampKind
+import com.distrigo.app.data.pilot.TrustStamper
 import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
@@ -61,7 +65,20 @@ class ProductRepository(
     private val marqueDao: MarqueDao = db.marqueDao(),
     /** Who records on this phone, read at each write (Business pilot, docs/p1_plan.md P1.2). Solo: [PilotIdentity.NONE]. */
     private val pilot: () -> PilotIdentity = { PilotIdentity.NONE },
+    /** Reads the time for a rep's stamps (docs/p1_plan.md P1.4). Solo, and tests that don't stamp: none. */
+    private val stamper: () -> TrustStamper? = { null },
 ) {
+    /**
+     * On a rep's phone, the time for a write's stamp, read **before** its transaction (see [TrustStamper]); else
+     * null, and the write stamps nothing.
+     */
+    private fun stampTime(): TimeReading? = if (pilot().role == PilotRole.REP) stamper()?.read() else null
+
+    /** Inside the event's transaction: a stamp with [time], when there is one. */
+    private suspend fun stamp(time: TimeReading?, kind: String, subjectUuid: String) {
+        if (time != null) db.trustStampDao().insert(time.stamp(kind, subjectUuid))
+    }
+
     /** Strict stock ("Autoriser le stock négatif" off): see DepotStockGuard. */
     private val depotGuard = DepotStockGuard(db)
 
@@ -1401,6 +1418,7 @@ class ProductRepository(
         /** The remise on the whole sale, as typed (docs/remise_plan.md): taken off the lines' total, which then is the net. */
         remise: Remise.Typed = Remise.Typed.NONE,
     ): Map<String, Any> {
+        val time = stampTime()
         depotGuard.guard(productIdsOf(items)) {
             val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
             val now = java.time.Instant.now().toString()
@@ -1420,8 +1438,10 @@ class ProductRepository(
                 camionRep = tourneeId?.let { db.tourneeDao().getTourneeById(it)?.rep_id }, userName = userName,
             )
 
+            val venteUuid = newRowUuid()
             val venteId = db.venteDao().insertVente(
                 VenteEntity(
+                    uuid = venteUuid,
                     client_id = clientId, tournee_id = tourneeId, source = source,
                     total = total, montant_paye = Amount.normalize(montantPaye), status = "pending",
                     note = note, created_at = now, client_name = clientName,
@@ -1431,6 +1451,7 @@ class ProductRepository(
                     created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
+            stamp(time, TrustStampKind.BON, venteUuid)
 
             val movementEntities = mutableListOf<StockMovementEntity>()
 
@@ -1590,6 +1611,8 @@ class ProductRepository(
             db.venteDao().deleteItemsForVente(id)
             // A Brouillon editing it goes with it (DB-01; owner, 2026-11-13)
             db.venteDraftDao().deleteForVente(id)
+            // Its stamp goes with it: unsent, the sale never happened as far as the server knows (P1.4)
+            db.trustStampDao().deleteForSubject(existing.uuid)
             db.venteDao().deleteVenteById(id)
             clientDao.recomputeBalance(existing.client_id)
             // The sale was what made the client "visité" on its tournée: without it, and with no
@@ -2089,14 +2112,18 @@ class ProductRepository(
     suspend fun addClientPayment(id: Int, amount: Double, note: String?): Map<String, Any> {
         requirePayment(amount)
         val who = Authorship.of(pilot(), forCamion = true)
+        val time = stampTime()
         db.withTransaction {
+            val paymentUuid = newRowUuid()
             db.clientPaymentDao().insertPayment(
                 ClientPaymentEntity(
+                    uuid = paymentUuid,
                     client_id = id, amount = Amount.normalize(amount), note = note,
                     created_at = java.time.Instant.now().toString(),
                     created_by = who.createdBy, rep_id = who.repId,
                 )
             )
+            stamp(time, TrustStampKind.ENCAISSEMENT, paymentUuid)
             clientDao.recomputeBalance(id)
         }
         return mapOf("message" to "Paiement enregistré")
@@ -2104,6 +2131,7 @@ class ProductRepository(
 
     suspend fun deleteClientPayment(clientId: Int, paymentId: Int): Map<String, Any> {
         db.withTransaction {
+            db.trustStampDao().deleteForPayment(paymentId)
             db.clientPaymentDao().deletePaymentById(paymentId)
             clientDao.recomputeBalance(clientId)
         }
@@ -2175,15 +2203,19 @@ class ProductRepository(
     ): Map<String, Any> {
         val now = java.time.Instant.now().toString()
         val who = Authorship.ofTournee(pilot())
+        val time = stampTime()
         db.withTransaction {
             requireNoOtherOpenTournee(OpenTourneeScope.mine(pilot()), except = null)
+            val tourneeUuid = newRowUuid()
             val newId = db.tourneeDao().insertTournee(
                 TourneeEntity(
+                    uuid = tourneeUuid,
                     status = "ouverte", date_debut = now, date_fin = null, note = note,
                     nom = nom, wilaya_name = wilayaName, commune_name = communeName, created_at = now,
                     created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
+            stamp(time, TrustStampKind.TOURNEE_START, tourneeUuid)
             replaceTourneeSecteurs(newId, secteurs)
         }
         return mapOf("message" to "Tournée créée avec succès")
@@ -2207,8 +2239,11 @@ class ProductRepository(
 
     /** Allowed even when the license is read-only (D4, docs/license_l5_enforcement.md §3). */
     suspend fun closeTournee(id: Int): Map<String, Any> {
+        val time = stampTime()
+        // Its stamp too, inside the same allowance: « Consultation seule » still closes a tournée (P1.4)
         LicenseWriteGate.allowing(db, LicenseWriteGate.Allowance.TOURNEE_CLOSE) {
             db.tourneeDao().updateTourneeStatus(id, "fermée", java.time.Instant.now().toString())
+            if (time != null) db.tourneeDao().getTourneeById(id)?.let { stamp(time, TrustStampKind.TOURNEE_CLOSE, it.uuid) }
         }
         return mapOf("message" to "Tournée fermée avec succès")
     }
@@ -2266,6 +2301,7 @@ class ProductRepository(
             db.tourneeVenteDraftDao().deleteForTournee(id)
             db.tourneeClientDao().deleteForTournee(id)
             db.tourneeSecteurDao().deleteForTournee(id)
+            db.tourneeDao().getTourneeById(id)?.let { db.trustStampDao().deleteForSubject(it.uuid) }
             db.tourneeDao().deleteTourneeById(id)
             false
         }
@@ -2331,9 +2367,13 @@ class ProductRepository(
     }
 
     suspend fun markTourneeClientVisited(tourneeId: Int, clientId: Int): Map<String, Any> {
-        db.tourneeClientDao().updateStatus(
-            tourneeId, clientId, "visite", java.time.Instant.now().toString()
-        )
+        val time = stampTime()
+        db.withTransaction {
+            db.tourneeClientDao().updateStatus(
+                tourneeId, clientId, "visite", java.time.Instant.now().toString()
+            )
+            if (time != null) clientDao.getClientById(clientId)?.let { stamp(time, TrustStampKind.VISIT, it.uuid) }
+        }
         return mapOf("message" to "Client marqué comme visité")
     }
 

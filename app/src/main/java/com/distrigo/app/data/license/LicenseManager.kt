@@ -86,6 +86,13 @@ class LicenseManager internal constructor(
     /** The server's id for this phone, from its activation: what « Libérer cet appareil » names. */
     fun deviceId(): String? = synchronized(lock) { store.readDeviceId() }
 
+    /**
+     * The license's own trusted clock, read under its lock: the Business pilot's stamps (docs/p1_plan.md P1.4) share it,
+     * so the floor they carry is the license's. Never call it inside a database transaction: [evaluate] holds the
+     * lock while it writes to the database.
+     */
+    fun trustedTime(): TrustedTime = synchronized(lock) { clock.read() }
+
     fun rememberDevice(id: String) = synchronized(lock) { store.writeDeviceId(id) }
 
     /** Forgets the license and the clock: a sign-out. An update never calls this. */

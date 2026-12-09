@@ -151,6 +151,9 @@ abstract class AppDatabase : RoomDatabase() {
     /** Facts about the database itself, such as its id and the last backup — see AppMetaEntity. */
     abstract fun appMetaDao(): AppMetaDao
 
+    /** A rep's stamps in the Business pilot (docs/p1_plan.md P1.4): a DAO only, the table is main's (v73). */
+    abstract fun trustStampDao(): com.distrigo.app.data.local.dao.TrustStampDao
+
 
 
     companion object {

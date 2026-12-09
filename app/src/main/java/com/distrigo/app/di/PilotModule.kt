@@ -3,9 +3,11 @@ package com.distrigo.app.di
 import android.content.Context
 import com.distrigo.app.BuildConfig
 import com.distrigo.app.data.auth.AuthRepository
+import com.distrigo.app.data.license.AndroidClocks
 import com.distrigo.app.data.license.LicenseManager
 import com.distrigo.app.data.pilot.PilotDebugStore
 import com.distrigo.app.data.pilot.PilotIdentitySource
+import com.distrigo.app.data.pilot.TrustStamper
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,4 +31,9 @@ object PilotModule {
         auth: AuthRepository,
         debug: PilotDebugStore,
     ): PilotIdentitySource = PilotIdentitySource(license.state, auth.state, debug.role, debugBuild = BuildConfig.DEBUG)
+
+    @Provides
+    @Singleton
+    fun provideTrustStamper(license: LicenseManager, @ApplicationContext context: Context): TrustStamper =
+        TrustStamper(license::trustedTime, AndroidClocks(context))
 }
