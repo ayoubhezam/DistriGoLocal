@@ -12,6 +12,15 @@ Items noted for later, not being worked on. Each says where it was found and wha
 - **A factory reset gives a phone a new ANDROID_ID, so a new trial.** Accepted for now: key attestation offers no
   stable hardware identifier an app can read. Revisit with Play Integrity's device recall, if Google offers it then.
 
+## Before selling codes
+
+- **Compte must show the business's newest code, not the old one (owner, 2026-12-09).** Since migration
+  `20261209120000_newest_code_reopens.sql`, a business's key and its newest used code reopen it on a new phone; older
+  renewal codes are refused. But the phone keeps and shows in Compte (« Votre code d'activation ») only the code it was
+  activated with: a renewal entered later in « Saisir un code » is kept nowhere, and a phone that joined with a renewal
+  code keeps showing it after the next renewal has replaced it. Show the newest code instead (keep each renewal
+  entered on this phone, or ask the server which code is newest), so the merchant always has the one that works.
+
 ## Pre-release security audit
 
 - ~~**`create_business` grants a trial without any check when `p_android_id_hint` is null.**~~ Fixed 2026-11-17 (LIC-04,

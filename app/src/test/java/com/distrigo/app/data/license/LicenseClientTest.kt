@@ -291,7 +291,7 @@ class LicenseClientTest {
         val cases = listOf(
             """{"status":"bad_code"}""" to ActivationStep.Failed("Ce code n'existe pas ou n'est plus valable."),
             """{"status":"code_expired"}""" to ActivationStep.Failed("Ce code a expiré."),
-            """{"status":"code_used"}""" to ActivationStep.Failed("Ce code a déjà servi à un renouvellement."),
+            """{"status":"code_used"}""" to ActivationStep.Failed("Un code plus récent a remplacé celui-ci. Saisissez votre dernier code, ou connectez-vous avec votre e-mail (« J'ai déjà un compte »)."),
             """{"status":"too_many_attempts","retry_at":"$retry"}""" to ActivationStep.Failed("Trop d'essais. Réessayez après $at."),
         )
         for ((answer, expected) in cases) {
