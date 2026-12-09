@@ -71,6 +71,11 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   `rep_id IS NULL` matches every existing tournée, which is today's rule.
 - **Files:** `data/local/dao/TourneeDao.kt` (`getOpenTournee`), `data/ProductRepository.kt`
   (`requireNoOtherOpenTournee`, `createTournee`, `reopenTournee`, `getOpenTournee`).
+- **As built (`business/s1`, P1.3):** `data/pilot/OpenTourneeScope.kt` (unit-tested) and `TourneeDao.getOpenTourneeOf`.
+  With no role the old query runs unchanged. A tournée with no `rep_id` (from before the pilot) counts as the
+  manager's. Reopening counts with the tournée's own rep. The « + » button's toast already used the phone's open
+  tournée, so it follows the rule with no change. A manager's return into the camion now counts for the rep of the
+  sale's tournée, since several can be open (P1.2 took the open one).
 - **Tests (androidTest):**
   - Two reps can each have an open tournée; one rep cannot have two.
   - With no role, a second open tournée is refused, as today.

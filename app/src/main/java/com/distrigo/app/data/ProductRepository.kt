@@ -47,6 +47,7 @@ import com.distrigo.app.data.model.UnsettledBalanceException
 import com.distrigo.app.data.model.CostMethod
 import com.distrigo.app.core.format.percentText
 import com.distrigo.app.data.pilot.Authorship
+import com.distrigo.app.data.pilot.OpenTourneeScope
 import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
@@ -2163,7 +2164,7 @@ class ProductRepository(
         db.venteDao().getVentesForTournee(id).map { it.client_id }.toSet()
 
     suspend fun getOpenTournee(): Tournee? {
-        val open = db.tourneeDao().getOpenTournee() ?: return null
+        val open = openTourneeIn(OpenTourneeScope.mine(pilot())) ?: return null
         val summary = db.tourneeDao().getTourneeSummary(open.id) ?: return null
         return summary.toTournee(db.tourneeSecteurDao().getForTournee(open.id))
     }
@@ -2175,7 +2176,7 @@ class ProductRepository(
         val now = java.time.Instant.now().toString()
         val who = Authorship.ofTournee(pilot())
         db.withTransaction {
-            requireNoOtherOpenTournee(except = null)
+            requireNoOtherOpenTournee(OpenTourneeScope.mine(pilot()), except = null)
             val newId = db.tourneeDao().insertTournee(
                 TourneeEntity(
                     status = "ouverte", date_debut = now, date_fin = null, note = note,
@@ -2190,13 +2191,19 @@ class ProductRepository(
 
     /**
      * The camion is one: its stock is a single figure, loaded by chargements that name no tournée. Two open
-     * tournées would sell from the same load without either knowing, so only one is open at a time.
+     * tournées would sell from the same load without either knowing, so only one is open at a time. In the Business
+     * pilot each rep has a camion, so the rule holds per rep ([OpenTourneeScope]).
      */
-    private suspend fun requireNoOtherOpenTournee(except: Int?) {
-        val open = db.tourneeDao().getOpenTournee() ?: return
+    private suspend fun requireNoOtherOpenTournee(scope: OpenTourneeScope, except: Int?) {
+        val open = openTourneeIn(scope) ?: return
         if (open.id == except) return
         refuse(R.string.error_tournee_already_open, open.nom)
     }
+
+    /** The first open tournée in [scope]; with no role, the query as it always was. */
+    private suspend fun openTourneeIn(scope: OpenTourneeScope): TourneeEntity? =
+        if (scope.all) db.tourneeDao().getOpenTournee()
+        else db.tourneeDao().getOpenTourneeOf(scope.repId, scope.unassigned)
 
     /** Allowed even when the license is read-only (D4, docs/license_l5_enforcement.md §3). */
     suspend fun closeTournee(id: Int): Map<String, Any> {
@@ -2208,7 +2215,8 @@ class ProductRepository(
 
     suspend fun reopenTournee(id: Int): Map<String, Any> {
         db.withTransaction {
-            requireNoOtherOpenTournee(except = id)
+            val rep = db.tourneeDao().getTourneeById(id)?.rep_id
+            requireNoOtherOpenTournee(OpenTourneeScope.withTourneeOf(pilot(), rep), except = id)
             db.tourneeDao().updateTourneeStatus(id, "ouverte", null)
         }
         return mapOf("message" to "Tournée rouverte avec succès")

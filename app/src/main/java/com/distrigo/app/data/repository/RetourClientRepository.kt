@@ -141,10 +141,13 @@ class RetourClientRepository(
             val vente = db.venteDao().getVenteById(venteId)
             if (vente == null || vente.client_id != clientId) refuse(R.string.error_vente_not_found, venteId)
             val now = java.time.Instant.now().toString()
-            // Into the camion it counts for the camion's rep: on a rep's phone the rep, else the open tournée's
+            // Into the camion it counts for the camion's rep: on a rep's phone the rep; else the rep of the tournée the
+            // sale was made on, or, for a sale on none, the open tournée's (several may be open in the pilot, P1.3)
             val who = Authorship.of(
                 pilot(), forCamion = emplacement == "camion",
-                camionRep = if (emplacement == "camion") db.tourneeDao().getOpenTournee()?.rep_id else null,
+                camionRep = if (emplacement != "camion") null
+                    else vente.tournee_id?.let { db.tourneeDao().getTourneeById(it)?.rep_id }
+                        ?: db.tourneeDao().getOpenTournee()?.rep_id,
                 userName = userName,
             )
 

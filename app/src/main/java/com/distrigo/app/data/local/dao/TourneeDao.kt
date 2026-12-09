@@ -22,6 +22,16 @@ interface TourneeDao {
     suspend fun getOpenTournee(): TourneeEntity?
 
     /**
+     * An open tournée of rep [repId], or with no rep when [unassigned]: the Business pilot's « one open tournée per
+     * rep » (docs/p1_plan.md P1.3, OpenTourneeScope). [getOpenTournee] stays the rule with no role.
+     */
+    @Query(
+        "SELECT * FROM tournees WHERE status = 'ouverte' " +
+            "AND (rep_id = :repId OR (:unassigned AND rep_id IS NULL)) ORDER BY id LIMIT 1"
+    )
+    suspend fun getOpenTourneeOf(repId: String?, unassigned: Boolean): TourneeEntity?
+
+    /**
      * Every tournée with the four figures its card shows, in one query.
      *
      * The list used to be built by loading every sale of every tournée — and, per sale, counting its
