@@ -13,7 +13,7 @@
     <string name="lic_code_used">استُعمل هذا الرمز من قبل.</string>
     <string name="lic_no_business_renew">هذا الحساب ليس له مؤسسة بعد لتجديدها.</string>
     <string name="lic_not_allowed">وحدهم المسيّر والمسؤولون يمكنهم تعديل هذه المعلومات.</string>
-    <string name="lic_code_used_renewal">استُعمل هذا الرمز في تجديد من قبل.</string>
+    <string name="lic_code_used_renewal">استُبدل هذا الرمز برمز أحدث. أدخل آخر رمز لديك، أو سجّل الدخول ببريدك الإلكتروني («لديّ حساب بالفعل»).</string>
     <string name="lic_repackaged">هذه النسخة من DISTRONIQ ليست التطبيق الرسمي.</string>
     <string name="lic_identity_retry">تعذّر على هذا الهاتف إثبات هويته. أعد المحاولة.</string>
     <string name="lic_bad_nonce">انتهت المهلة. أعد التفعيل.</string>

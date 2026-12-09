@@ -199,8 +199,8 @@ begin
     assert (select plan_id = 'solo' and valid_to = pg_temp.today() + 29 + 182 from public.subscriptions where business_id = b);
     assert (select use = 'renewal' and business_id = b from private.activation_codes where digest = private.code_digest(renew));
     assert private.renew_with_code('f4444444-0000-4000-8000-000000000014', renew) ->> 'status' = 'code_used';
-    assert private.redeem_code('f5555555-0000-4000-8000-000000000015', renew) ->> 'status' = 'code_used';
-    raise notice 'ok: a renewal adds its days after the trial''s end, turns the trial paid, and is spent: never a key, never twice';
+    -- Typed in the onboarding, the business's newest code reopens it on a new phone: newest_code_test.sql
+    raise notice 'ok: a renewal adds its days after the trial''s end, turns the trial paid, and is spent: never twice';
 
     update public.subscriptions set valid_to = pg_temp.today() - 10 where business_id = b;
     r := private.renew_with_code('f4444444-0000-4000-8000-000000000014', (select code from codes where name = 'late'));

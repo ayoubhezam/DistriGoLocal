@@ -17,7 +17,7 @@ types 12 characters, and the payment made to whoever handed over the code become
 |---|---|
 | 1 | **A code is a business key.** Its first use creates the business. Later uses re-activate the same business on a new phone, under the usual rules (1 phone, 3 transfers per 30 days). This replaces e-mail recovery. |
 | 2 | Codes are sold **directly and by resellers**, so they're created in bulk, by batch. |
-| 3 | **Renewals are by code:** « Saisir un code » in Compte extends the subscription. **Only the first code is the business key**; renewal codes only add time. |
+| 3 | **Renewals are by code:** « Saisir un code » in Compte extends the subscription. **The first code is the business key**; renewal codes only add time. *Amended 2026-12-09:* the business's **newest** used code reopens it on a new phone too; older renewal codes stay refused. |
 | 4 | **Unsold codes can expire:** an optional expiry date per batch, 12 months by default. |
 | 5 | **One check character:** the phone catches typos before contacting the server, so a typo never counts as a failed attempt. |
 | 6 | The onboarding appears on **fresh installs only**. The e-mail sign-up keeps its flow. For a code without a company, the app asks « Nom de l'entreprise » and « Téléphone » right after the code. Activity and number of sales reps are filled later in Compte. |
@@ -42,7 +42,8 @@ types 12 characters, and the payment made to whoever handed over the code become
 |---|---|---|
 | **New code** | Onboarding | Creates the business, named by the code or by the merchant if the code carries no name, with the code's plan and duration (`extend_subscription`, the code as the payment reference). The code becomes the business's **key**. Then the phone is activated. |
 | **Key code**, on another phone | Onboarding | Joins that business, then the usual seat rules: if another phone holds the seat, the app asks to transfer it (3 per 30 days). |
-| **New code** | Compte, « Saisir un code » | Extends the subscription by the code's duration: from its end, or from today if it has ended. The code is now a **renewal**: it never becomes a key, and can't be used again. |
+| **New code** | Compte, « Saisir un code » | Extends the subscription by the code's duration: from its end, or from today if it has ended. The code is now a **renewal**: it adds no days twice. |
+| **Newest code**, on another phone | Onboarding | The business's most recently used code (a renewal, or the key if it never renewed) joins that business, as the key does, then the same seat rules. An **older renewal code** is refused (`code_used`): a newer one replaced it. Revoking the newest brings no older one back. Migration `20261209120000_newest_code_reopens.sql`. |
 
 A new code entered in the onboarding by someone already signed in to an account that has a business acts as a
 renewal of that business; this covers an expired trial being paid for. A trial-plan code used as a renewal keeps
@@ -54,7 +55,7 @@ Every answer, in the phone's words:
 |---|---|
 | `bad_code` | « Ce code n'existe pas ou n'est plus valable. » (unknown, revoked, or its business deleted) |
 | `code_expired` | « Ce code a expiré. Demandez-en un nouveau à votre revendeur. » |
-| `code_used` | « Ce code a déjà servi à un renouvellement. » |
+| `code_used` | « Un code plus récent a remplacé celui-ci. Saisissez votre dernier code, ou connectez-vous avec votre e-mail (« J'ai déjà un compte »). » |
 | `code_needs_business` | The company step: name and phone |
 | `too_many_attempts` + `retry_at` | « Trop d'essais. Réessayez après HH:MM. » |
 

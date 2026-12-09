@@ -290,6 +290,33 @@ test("activation codes: refused, asked for a company, made, joined, renewed", { 
         assert.equal(n, 1);
         await assert.rejects(renewWithCode(config, next, {}, client), BadRequest);
     });
+
+    await t.test("on a new phone the newest code reopens the business, an older renewal is refused, and the gate comes first", async () => {
+        const older = await newCode(30);
+        const newest = await newCode(30);
+        assert.equal((await renewWithCode(config, next, { code: older }, client)).body.status, "renewed");
+        await sql`update private.activation_codes set redeemed_at = redeemed_at - interval '1 day'
+                  where digest = private.code_digest(${older})`;
+        assert.equal((await renewWithCode(config, next, { code: newest }, client)).body.status, "renewed");
+        const third = crypto.randomUUID();
+        await sql`insert into auth.users (id, is_anonymous) values (${third}, true)`;
+        await handOutActivation(sql, third);
+
+        const before = await failures();
+        const refused = await activate(config, third, activationBody(third, { activation_code: older, transfer: true }), client);
+        assert.deepEqual(refused.body, { status: "code_used" });
+        assert.equal(await failures(), before);
+
+        for (let i = 0; i < 5; i++) await sql`select private.record_code_failure(${fixture.installation_id}::uuid, null, '198.51.100.9')`;
+        const waiting = await activate(config, third, activationBody(third, { activation_code: newest, transfer: true }), client);
+        assert.equal(waiting.body.status, "too_many_attempts");
+        await sql`delete from private.code_attempts`;
+
+        const answer = await activate(config, third, activationBody(third, { activation_code: newest, transfer: true }), client);
+        assert.equal(answer.body.status, "activated", JSON.stringify(answer.body));
+        assert.equal(answer.body.code, "joined");
+        assert.equal(claimsOf(answer.body.license as string).org, business);
+    });
 });
 
 test("« Informations de l'entreprise »: read, changed field by field, and checked", { skip: !url && "no DISTRIGO_TEST_DB_URL" }, async (t) => {

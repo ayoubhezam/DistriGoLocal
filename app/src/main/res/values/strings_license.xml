@@ -13,7 +13,7 @@
     <string name="lic_code_used">Ce code a déjà été utilisé.</string>
     <string name="lic_no_business_renew">Ce compte n\'a pas encore d\'entreprise à renouveler.</string>
     <string name="lic_not_allowed">Seuls le gérant et les responsables peuvent modifier ces informations.</string>
-    <string name="lic_code_used_renewal">Ce code a déjà servi à un renouvellement.</string>
+    <string name="lic_code_used_renewal">Un code plus récent a remplacé celui-ci. Saisissez votre dernier code, ou connectez-vous avec votre e-mail (« J\'ai déjà un compte »).</string>
     <string name="lic_repackaged">Cette copie de DISTRONIQ n\'est pas l\'application officielle.</string>
     <string name="lic_identity_retry">Ce téléphone n\'a pas pu prouver son identité. Réessayez.</string>
     <string name="lic_bad_nonce">Le délai est dépassé. Recommencez l\'activation.</string>
