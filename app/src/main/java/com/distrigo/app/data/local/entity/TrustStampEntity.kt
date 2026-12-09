@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 /**
  * When a rep did something, as far as the phone can prove it, and where for a bon (docs/sync_plan.md §12.5–§12.6; v73).
  *
- * One row per event: a bon, an encaissement, a tournée's start, its close, a client visited. Written on a rep's phone
+ * One row per event: a bon, an encaissement, a client return, a tournée's start, its close, a client visited. Written on a rep's phone
  * only, in the same transaction as the event; a Solo phone never writes one. A stamp is never edited. It goes to the
  * server with the row it stamps ([subject_uuid]), and the server turns [elapsed_ms] into its own time.
  *
@@ -22,9 +22,9 @@ data class TrustStampEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
     val uuid: String = newRowUuid(),
-    /** What happened: `bon`, `encaissement`, `tournee_start`, `tournee_close` or `visit`. */
+    /** What happened: `bon`, `encaissement`, `retour` (a client return), `tournee_start`, `tournee_close` or `visit`. */
     val kind: String,
-    /** The `uuid` of the row stamped: the vente, the client payment, the tournée, or its client for a visit. */
+    /** The `uuid` of the row stamped: the vente, the client payment, the client return, the tournée, or its client for a visit. */
     val subject_uuid: String,
     /** What the phone said the time was, epoch ms. Anyone can change it. */
     val wall_at: Long,
