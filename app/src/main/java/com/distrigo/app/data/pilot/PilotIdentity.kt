@@ -50,6 +50,9 @@ data class PilotIdentity(
     val hasRole: Boolean get() = role != PilotRole.NONE
 
     companion object {
+        /** No role and no account: a phone that records as before v73. What a repository assumes when given nothing. */
+        val NONE = PilotIdentity(PilotRole.NONE, userId = null, displayName = null)
+
         /**
          * The fake account « Vendeur test » records under. A fixed, well-formed UUID that no real account has; debug
          * builds only, and nothing is sent anywhere before P4.

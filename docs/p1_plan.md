@@ -51,6 +51,13 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   - `data/repository/RetourClientRepository.kt` (`createRetour`).
   - The four form ViewModels that pass `""` today: `VenteFormSessionViewModel`, `TourneeVenteFormSessionViewModel`,
     `ChargementFormSessionViewModel`, `ChargementViewModel`.
+- **As built (`business/s1`, P1.2):** the two repositories read the identity themselves at each write
+  (`di/AppModule.kt` passes it), so the four ViewModels are unchanged. The rule is one pure function,
+  `data/pilot/Authorship.kt`, unit-tested in `AuthorshipTest`:
+  - `rep_id`, on a rep's phone, is the rep. On a manager's phone it is the camion's rep when the document names one (a
+    tournée sale: its tournée's; a return into the camion: the open tournée's), else null.
+  - A tournée is its opener's, a manager's too (P1.3 counts one open tournée per `rep_id`).
+  - An edit (`updateVente`) never writes `created_by` or `rep_id`; with a role it keeps the sale's `user_name` too.
 - **Tests (androidTest, `PilotWritesTest`):**
   - With role `none`, all five writes leave the new columns null.
   - With `rep`, the values in the table.

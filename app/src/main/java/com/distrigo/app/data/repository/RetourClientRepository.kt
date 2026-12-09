@@ -15,11 +15,15 @@ import com.distrigo.app.data.model.StockEffect
 import com.distrigo.app.data.model.Amount
 import com.distrigo.app.data.model.Quantity
 import com.distrigo.app.data.model.Remise
+import com.distrigo.app.data.pilot.Authorship
+import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.data.model.numberLabel
 import com.distrigo.app.R
 
 class RetourClientRepository(
-    private val db: AppDatabase
+    private val db: AppDatabase,
+    /** Who records on this phone, read at each write (Business pilot, docs/p1_plan.md P1.2). Solo: [PilotIdentity.NONE]. */
+    private val pilot: () -> PilotIdentity = { PilotIdentity.NONE },
 ) {
     private val retourDao  = db.retourClientDao()
     private val productDao = db.productDao()
@@ -137,6 +141,12 @@ class RetourClientRepository(
             val vente = db.venteDao().getVenteById(venteId)
             if (vente == null || vente.client_id != clientId) refuse(R.string.error_vente_not_found, venteId)
             val now = java.time.Instant.now().toString()
+            // Into the camion it counts for the camion's rep: on a rep's phone the rep, else the open tournée's
+            val who = Authorship.of(
+                pilot(), forCamion = emplacement == "camion",
+                camionRep = if (emplacement == "camion") db.tourneeDao().getOpenTournee()?.rep_id else null,
+                userName = userName,
+            )
 
             // Each line with its own motif — what decides its stock effect and its linked perte — or,
             // a caller giving none, the return's.
@@ -181,7 +191,8 @@ class RetourClientRepository(
             val retourId = retourDao.insertRetour(
                 RetourClientEntity(
                     client_id = clientId, tournee_id = null, date = date, motif = documentMotif, note = note,
-                    total = total, created_at = now, vente_id = venteId, emplacement = emplacement
+                    total = total, created_at = now, vente_id = venteId, emplacement = emplacement,
+                    created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
 
@@ -208,7 +219,7 @@ class RetourClientRepository(
                     source_id    = retourId,
                     unit_price   = unitPrice,
                     total_value  = totalPrice,
-                    user_name    = userName,
+                    user_name    = who.userName,
                     note         = line.motif,
                     created_at   = now
                 ))
@@ -218,7 +229,7 @@ class RetourClientRepository(
                         ?: throw IllegalStateException("Type de perte introuvable : ${builtIn.seedName}. Assurez-vous que seedDefaultPerteTypesIfNeeded() a été exécuté.")
                     val perte = PerteRepository(db).addPerte(
                         typeId = perteType.id, productId = product.id, quantity = line.quantity, source = emplacement,
-                        dateTime = now, motif = "Retour client ${numberLabel(retourDao.getNumero(retourId), retourId)}", photoPath = null, userName = userName,
+                        dateTime = now, motif = "Retour client ${numberLabel(retourDao.getNumero(retourId), retourId)}", photoPath = null, userName = who.userName,
                         sourceType = "retour_client", sourceId = retourId
                     )
                     // A refused perte refuses the return: saved without it, its goods would count as back in stock (FIN-06)

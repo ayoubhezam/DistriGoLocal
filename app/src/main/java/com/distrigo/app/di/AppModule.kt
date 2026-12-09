@@ -1,5 +1,6 @@
 package com.distrigo.app.di
 
+import com.distrigo.app.data.pilot.PilotIdentitySource
 import com.distrigo.app.data.image.ImageStore
 import com.distrigo.app.data.backup.BackupCreator
 import com.distrigo.app.data.trash.TrashRepository
@@ -124,12 +125,13 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideProductRepository(db: AppDatabase): ProductRepository =
+    fun provideProductRepository(db: AppDatabase, pilot: dagger.Lazy<PilotIdentitySource>): ProductRepository =
         ProductRepository(
             productDao  = db.productDao(),
             categoryDao = db.categoryDao(),
             supplierDao = db.supplierDao(),
-            db          = db
+            db          = db,
+            pilot       = { pilot.get().current() },
         )
 
     @Provides
@@ -174,8 +176,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideRetourClientRepository(db: AppDatabase): RetourClientRepository =
-        RetourClientRepository(db = db)
+    fun provideRetourClientRepository(db: AppDatabase, pilot: dagger.Lazy<PilotIdentitySource>): RetourClientRepository =
+        RetourClientRepository(db = db, pilot = { pilot.get().current() })
 
     @Provides
     @Singleton

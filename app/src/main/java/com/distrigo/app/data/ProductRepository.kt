@@ -46,6 +46,8 @@ import kotlinx.coroutines.withContext
 import com.distrigo.app.data.model.UnsettledBalanceException
 import com.distrigo.app.data.model.CostMethod
 import com.distrigo.app.core.format.percentText
+import com.distrigo.app.data.pilot.Authorship
+import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
 class ProductRepository(
@@ -55,9 +57,9 @@ class ProductRepository(
     private val db: AppDatabase,
     private val clientDao: ClientDao = db.clientDao(),
     private val sousCategorieDao: SousCategorieDao = db.sousCategorieDao(),
-    private val marqueDao: MarqueDao = db.marqueDao()
-
-
+    private val marqueDao: MarqueDao = db.marqueDao(),
+    /** Who records on this phone, read at each write (Business pilot, docs/p1_plan.md P1.2). Solo: [PilotIdentity.NONE]. */
+    private val pilot: () -> PilotIdentity = { PilotIdentity.NONE },
 ) {
     /** Strict stock ("Autoriser le stock négatif" off): see DepotStockGuard. */
     private val depotGuard = DepotStockGuard(db)
@@ -1412,6 +1414,10 @@ class ProductRepository(
             val clientEntity   = clientDao.getClientById(clientId)
             val clientName     = clientEntity?.name ?: "Client inconnu"
             val clientImageUri = clientEntity?.image_uri
+            val who = Authorship.of(
+                pilot(), forCamion = source == "camion",
+                camionRep = tourneeId?.let { db.tourneeDao().getTourneeById(it)?.rep_id }, userName = userName,
+            )
 
             val venteId = db.venteDao().insertVente(
                 VenteEntity(
@@ -1419,8 +1425,9 @@ class ProductRepository(
                     total = total, montant_paye = Amount.normalize(montantPaye), status = "pending",
                     note = note, created_at = now, client_name = clientName,
                     client_image_uri = clientImageUri,  // ← جديد
-                    user_name = userName,
-                    remise = applied.amount, remise_pct = applied.percent
+                    user_name = who.userName,
+                    remise = applied.amount, remise_pct = applied.percent,
+                    created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
 
@@ -1446,7 +1453,7 @@ class ProductRepository(
                     source_id    = venteId,
                     unit_price   = unitPrice,
                     total_value  = Amount.lineTotal(quantity, unitPrice),
-                    user_name    = userName,
+                    user_name    = who.userName,
                     note         = note,
                     created_at   = now
                 )
@@ -1510,6 +1517,9 @@ class ProductRepository(
 
             val now = java.time.Instant.now().toString()
             val clientName = clientDao.getClientById(clientId)?.name ?: "Client inconnu"
+            // An edit keeps who recorded the sale (created_by and rep_id are never written here); with a role, its
+            // name too, so « Effectué par » stays its author's.
+            val keptName = if (pilot().hasRole) existing.user_name else userName
             val movementEntities = mutableListOf<StockMovementEntity>()
 
             val itemEntities = items.map { map ->
@@ -1533,7 +1543,7 @@ class ProductRepository(
                     source_id    = id,
                     unit_price   = unitPrice,
                     total_value  = Amount.lineTotal(quantity, unitPrice),
-                    user_name    = userName,
+                    user_name    = keptName,
                     note         = note,
                     created_at   = now
                 )
@@ -1549,7 +1559,7 @@ class ProductRepository(
             }
             db.venteDao().insertItems(itemEntities)
             db.stockMovementDao().insertAll(movementEntities)
-            db.venteDao().updateVenteFields(id, note, Amount.normalize(montantPaye), total, userName, applied.amount, applied.percent)
+            db.venteDao().updateVenteFields(id, note, Amount.normalize(montantPaye), total, keptName, applied.amount, applied.percent)
             clientDao.recomputeBalance(clientId)
             draftId?.let { db.venteDraftDao().deleteById(it) }
         }
@@ -1854,8 +1864,12 @@ class ProductRepository(
                         ChargementSessionEntity(session_date = today, note = null, created_at = now)
                     ).toInt()
 
+                val who = Authorship.ofChargement(pilot(), userName)
                 val chargementId = db.chargementDao().insertChargement(
-                    ChargementEntity(session_id = sessionId, note = note, created_at = now)
+                    ChargementEntity(
+                        session_id = sessionId, note = note, created_at = now,
+                        created_by = who.createdBy, rep_id = who.repId,
+                    )
                 ).toInt()
                 val itemEntities = mutableListOf<ChargementItemEntity>()
 
@@ -2073,11 +2087,13 @@ class ProductRepository(
 
     suspend fun addClientPayment(id: Int, amount: Double, note: String?): Map<String, Any> {
         requirePayment(amount)
+        val who = Authorship.of(pilot(), forCamion = true)
         db.withTransaction {
             db.clientPaymentDao().insertPayment(
                 ClientPaymentEntity(
                     client_id = id, amount = Amount.normalize(amount), note = note,
-                    created_at = java.time.Instant.now().toString()
+                    created_at = java.time.Instant.now().toString(),
+                    created_by = who.createdBy, rep_id = who.repId,
                 )
             )
             clientDao.recomputeBalance(id)
@@ -2157,12 +2173,14 @@ class ProductRepository(
         secteurs: List<TourneeSecteur> = emptyList()
     ): Map<String, Any> {
         val now = java.time.Instant.now().toString()
+        val who = Authorship.ofTournee(pilot())
         db.withTransaction {
             requireNoOtherOpenTournee(except = null)
             val newId = db.tourneeDao().insertTournee(
                 TourneeEntity(
                     status = "ouverte", date_debut = now, date_fin = null, note = note,
-                    nom = nom, wilaya_name = wilayaName, commune_name = communeName, created_at = now
+                    nom = nom, wilaya_name = wilayaName, commune_name = communeName, created_at = now,
+                    created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
             replaceTourneeSecteurs(newId, secteurs)
