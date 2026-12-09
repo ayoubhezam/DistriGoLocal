@@ -972,6 +972,40 @@ class MigrationTest {
         sql.close()
     }
 
+    @Test
+    fun migration72To73AddsWhoAndTheStampsAndChangesNothing() {
+        helper.createDatabase(TEST_DB, 72).apply {
+            val now = "2026-12-09T09:30:00Z"
+            execSQL("INSERT INTO clients (id, name, balance, customer_type) VALUES (1, 'Épicerie El Amel', 500.0, 'retail')")
+            execSQL(
+                "INSERT INTO ventes (id, client_id, source, total, montant_paye, status, created_at) " +
+                    "VALUES (1, 1, 'tournee', 1000.0, 400.0, 'delivered', '$now')"
+            )
+            execSQL("INSERT INTO client_payments (id, client_id, amount, created_at) VALUES (1, 1, 100.0, '$now')")
+            execSQL("INSERT INTO retour_client (id, client_id, date, total, created_at) VALUES (1, 1, '2026-12-09', 50.0, '$now')")
+            execSQL("INSERT INTO tournees (id, status, nom, created_at) VALUES (1, 'ouverte', 'Adrar', '$now')")
+            execSQL("INSERT INTO chargement_sessions (id, session_date, created_at) VALUES (1, '2026-12-09', '$now')")
+            execSQL("INSERT INTO chargements (id, session_id, created_at) VALUES (1, 1, '$now')")
+            close()
+        }
+        val sql = helper.runMigrationsAndValidate(TEST_DB, 73, true, MIGRATION_72_73)
+        // Every existing row: recorded by no one known, for no rep
+        for (table in listOf("ventes", "client_payments", "retour_client", "tournees", "chargements")) {
+            assertEquals(table, 1, sql.count(table, "created_by IS NULL AND rep_id IS NULL"))
+        }
+        // No figure moves
+        assertEquals("1000.0|400.0", sql.text("SELECT total || '|' || montant_paye FROM ventes WHERE id = 1"))
+        assertEquals(500.0, sql.double("SELECT balance FROM clients WHERE id = 1"), 0.0)
+        // No stamp yet; one can be written, and a uuid only once
+        assertEquals(0, sql.count("trust_stamps"))
+        val stamp = "INSERT INTO trust_stamps (uuid, kind, subject_uuid, wall_at, auto_time, elapsed_ms) " +
+            "VALUES ('00000000-0000-4000-8000-000000000001', 'tournee_start', 't', 1, 1, 2)"
+        sql.execSQL(stamp)
+        assertEquals(1, sql.count("trust_stamps", "lat IS NULL AND gps_issue IS NULL"))
+        assertTrue(runCatching { sql.execSQL(stamp) }.isFailure)
+        sql.close()
+    }
+
     private fun SupportSQLiteDatabase.insertLedgerAtVersion33() {
         val now = "2026-09-01T09:30:00Z"
         execSQL(

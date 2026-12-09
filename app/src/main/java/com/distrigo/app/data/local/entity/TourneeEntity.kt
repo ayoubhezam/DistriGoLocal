@@ -27,5 +27,14 @@ data class TourneeEntity(
     @ColumnInfo(defaultValue = "1")
     val version: Int = 1,
     /** The device that created the row; null for rows created before version 48. */
-    val origin_device_id: String? = null
+    val origin_device_id: String? = null,
+    /**
+     * The account that recorded the tournée, as its Supabase user id (docs/sync_plan.md §12; v73). Null for a row
+     * recorded before, or on a phone whose license has no role (Solo).
+     */
+    //
+    // Last, with rep_id after it: MIGRATION_72_73 appends them in this order.
+    val created_by: String? = null,
+    /** The rep's user id: the rep who drives it: one open tournée per rep. */
+    val rep_id: String? = null
 )
