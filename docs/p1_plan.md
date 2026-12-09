@@ -1,7 +1,7 @@
 # P1: app groundwork for the Business pilot — plan
 
-Status: **draft for the owner, 2026-12-09. No code yet.** P1 of `docs/sync_plan.md` §12.7, on `business/s1`. Its
-schema (v73) is already on `main` (`3cf128f`), so P1 changes no schema.
+Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `docs/sync_plan.md` §12.7, on
+`business/s1`. Its schema (v73) is already on `main` (`3cf128f`), so P1 changes no schema.
 
 - Nothing in P1 talks to a server.
 - Everything new acts only when the phone has a **pilot role**, `manager` or `rep`. Until P3 puts the role in the
@@ -74,24 +74,27 @@ schema (v73) is already on `main` (`3cf128f`), so P1 changes no schema.
 
 ### P1.4 Trusted times
 
-- **Does:** on a rep's phone, a stamp is written in the same transaction as each of five events: a tournée's start, its
-  close, a client visited, a bon, an encaissement. Each stamp holds the phone's time, the `TrustedClock` floor, the
-  uptime, the boot count and whether the date was automatic.
+- **Does:** on a rep's phone, a stamp is written in the same transaction as each of six events: a tournée's start, its
+  close, a client visited, a bon, an encaissement, a client return (decision 4). Each stamp holds the phone's time, the
+  `TrustedClock` floor, the uptime, the boot count and whether the date was automatic.
   - A stamp is never edited: editing a bon keeps the first stamp.
-  - Deleting an unsent bon or encaissement deletes its stamp.
+  - Deleting an unsent bon, encaissement or return deletes its stamp.
   - Closing a tournée under « Consultation seule » still writes its stamp, inside the existing `TOURNEE_CLOSE`
     allowance.
 - **Files:**
   - New: `data/pilot/TrustStamper.kt`, `data/local/dao/TrustStampDao.kt` (a DAO, not schema).
   - Changed: `AppDatabase.kt` (the DAO getter, outside the `@Database` block that `main` owns), `ProductRepository.kt`
     (`createTournee`, `closeTournee`, `markTourneeClientVisited`, `createVente`, `addClientPayment`, and the matching
-    deletes), and `LicenseManager.kt`, which shares its `TrustedClock`.
+    deletes), `RetourClientRepository.kt` (`createRetour`, `deleteRetour`), and `LicenseManager.kt`, which shares its
+    `TrustedClock`.
+  - On `main`, comment only: the `kind` list in `TrustStampEntity` gains `retour`.
 - **Tests:**
   - Unit, with the test clocks of `LicenseTestSupport`: same boot; after a reboot; date set by hand; no anchor yet.
   - androidTest: a rep's sale writes one `bon` stamp; a refused sale writes none; a role `none` sale writes none;
     deleting the sale deletes its stamp.
 - **Check:**
-  1. As « Vendeur test », start a tournée, visit a client, sell, take an encaissement, close the tournée.
+  1. As « Vendeur test », start a tournée, visit a client, sell, take an encaissement, record a return, close the
+     tournée.
   2. Set the emulator's date back by hand and sell again.
   3. I show you the stamps: the last one shows the date set by hand and a phone time behind the floor.
 
@@ -175,21 +178,18 @@ checks the case that matters in between: a Solo license running a pilot build.
 
 ---
 
-## 3. Risks and open questions
+## 3. Decisions and risks
 
-**Questions for you:**
+**Decisions (owner, 2026-12-09):**
 
-1. **Lock by author, not by phone.** The P1 scope said « made on another phone ». I recommend « recorded by another
-   account » (`created_by`) instead: restoring your own backup on a new phone would otherwise lock every document of
-   the old phone, which carries the old phone's device id. Agree?
-2. **The debug card with a fake « Vendeur test »**, debug builds only, so P1 can be tested before P3 on one emulator.
-   Agree?
-3. **Chargements:** `rep_id` stays null in P1, and the manager picks the camion in P6. OK?
-4. **No stamp on client returns.** §12.5 lists bons, encaissements, tournée start and close, and visits. A stamp on
-   returns would cost nothing (no schema change). Add it?
-5. **A second phone.** P1 is checked on the emulator only. Real GPS, a real reboot and real clock behaviour need a
-   real phone, and P3 needs two phones anyway. Can a second Android phone be set aside for the pilot, separate from
-   the M34?
+1. **Lock by account, not by phone:** a document recorded by another account (`created_by`) is locked. « Made on
+   another phone » would have locked every document of a backup restored on a new phone, which carries the old
+   phone's device id.
+2. **The debug card with a fake « Vendeur test »**, debug builds only, so P1 is tested before P3 on one emulator.
+3. **Chargements:** `rep_id` stays null in P1; the manager picks the camion in P6.
+4. **Client returns are stamped too** (P1.4), beside bons, encaissements, tournée start and close, and visits.
+5. **The emulator is enough for P1.** The owner gets a second phone before P3, for real GPS, reboots and clocks, and
+   for the two-phone walks.
 
 **Risks:**
 
