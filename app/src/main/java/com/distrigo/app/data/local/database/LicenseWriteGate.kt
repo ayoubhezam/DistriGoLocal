@@ -64,6 +64,7 @@ object LicenseWriteGate {
         "charges",
         "client_payments", "supplier_payments",
         "tournees", "tournee_clients", "tournee_secteurs",
+        "trust_stamps",
         "stock_movements",
         "commission_periods",
         // The catalogue: products, clients, suppliers and what classifies them

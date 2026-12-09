@@ -35,5 +35,14 @@ data class RetourClientEntity(
      * Where the goods came back: "depot" or "camion", the sale's source unless the user changed it (STK-02, v65).
      * Null for a return made before, which all went into the camion.
      */
-    val emplacement: String? = null
+    val emplacement: String? = null,
+    /**
+     * The account that recorded the return, as its Supabase user id (docs/sync_plan.md §12; v73). Null for a row
+     * recorded before, or on a phone whose license has no role (Solo).
+     */
+    //
+    // Last, with rep_id after it: MIGRATION_72_73 appends them in this order.
+    val created_by: String? = null,
+    /** The rep's user id: the rep whose camion took the goods back; null for a return to the dépôt. */
+    val rep_id: String? = null
 )

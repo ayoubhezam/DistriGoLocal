@@ -64,5 +64,14 @@ data class VenteEntity(
     @ColumnInfo(defaultValue = "0")
     val remise: Double = 0.0,
     /** The percentage typed, when the remise was typed as one; null when it was typed in DA, or when there is none. */
-    val remise_pct: Double? = null
+    val remise_pct: Double? = null,
+    /**
+     * The account that recorded the sale, as its Supabase user id (docs/sync_plan.md §12; v73). Null for a row
+     * recorded before, or on a phone whose license has no role (Solo).
+     */
+    //
+    // Last, with rep_id after it: MIGRATION_72_73 appends them in this order.
+    val created_by: String? = null,
+    /** The rep's user id: the rep whose camion it was sold from; null for a sale from the dépôt. */
+    val rep_id: String? = null
 )

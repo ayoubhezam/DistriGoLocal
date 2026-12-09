@@ -1393,6 +1393,29 @@ val MIGRATION_71_72 = object : Migration(71, 72) {
 }
 
 /**
+ * Version 73 (docs/sync_plan.md §12, the Business pilot's P1; owner, 2026-12-09): who recorded each sale, client payment,
+ * client return, tournée and chargement, and for which rep; and `trust_stamps`, a rep's proven times and a bon's
+ * position. Unused by Solo: the new columns stay null on a Solo phone, and no stamp is written there. Nothing existing
+ * changes.
+ */
+val MIGRATION_72_73 = object : Migration(72, 73) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (table in listOf("ventes", "client_payments", "retour_client", "tournees", "chargements")) {
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `created_by` TEXT")
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `rep_id` TEXT")
+        }
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `trust_stamps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`uuid` TEXT NOT NULL, `kind` TEXT NOT NULL, `subject_uuid` TEXT NOT NULL, `wall_at` INTEGER NOT NULL, " +
+                "`auto_time` INTEGER NOT NULL, `floor_at` INTEGER, `elapsed_ms` INTEGER NOT NULL, `boot_count` INTEGER, " +
+                "`lat` REAL, `lng` REAL, `accuracy_m` REAL, `fix_age_ms` INTEGER, `mock_location` INTEGER, `gps_issue` TEXT)"
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_trust_stamps_uuid` ON `trust_stamps` (`uuid`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_trust_stamps_subject_uuid` ON `trust_stamps` (`subject_uuid`)")
+    }
+}
+
+/**
  * The price history as the bons give it: one row per bon line, its cost at the bon's date and supplier (DB-01). The
  * rows replaced are recorded as deleted by the tombstone triggers, as any delete is.
  */
@@ -1436,6 +1459,7 @@ internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_69_70,
     MIGRATION_70_71,
     MIGRATION_71_72,
+    MIGRATION_72_73,
 ).map(LicenseWriteGate::lifting).toTypedArray()
 
 /**
