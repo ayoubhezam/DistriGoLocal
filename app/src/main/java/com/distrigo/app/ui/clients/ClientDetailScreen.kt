@@ -197,7 +197,19 @@ fun ClientDetailScreen(
     }
 
     // ── Long-press action dialog ──
-    if (longPressPayment != null && !showDeletePayment && !showEditPayment) {
+    // Another account's encaissement, or the business's on a rep's phone: a note, nothing to change (P1.6)
+    val paymentLock = com.distrigo.app.ui.common.rememberDocumentLock(longPressPayment?.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.ENCAISSEMENT, longPressPayment!!.id) }
+    if (longPressPayment != null && paymentLock != null) {
+        AlertDialog(
+            onDismissRequest = { longPressPayment = null },
+            title = { Text(stringResource(R.string.common_payment_options), fontWeight = FontWeight.Bold) },
+            text = { com.distrigo.app.ui.common.DocumentLockNote(paymentLock) },
+            confirmButton = { TextButton(onClick = { longPressPayment = null }) { Text(stringResource(R.string.common_action_close)) } },
+            containerColor    = DsColors.Surface,
+            titleContentColor = DsColors.TextPrimary,
+            textContentColor  = DsColors.TextSecondary
+        )
+    } else if (longPressPayment != null && !showDeletePayment && !showEditPayment) {
         val payment = longPressPayment!!
         AlertDialog(
             onDismissRequest = { longPressPayment = null },

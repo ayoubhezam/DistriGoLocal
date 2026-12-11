@@ -29,6 +29,10 @@ class RetourClientViewModel @Inject constructor(
     private val productRepository: ProductRepository
 ) : ViewModel() {
 
+    /** Why this phone may not edit or delete the document (docs/p1_plan.md P1.6); null when it may. */
+    suspend fun lockOf(kind: com.distrigo.app.data.pilot.LockedDocument, id: Int): com.distrigo.app.data.pilot.LockReason? =
+        productRepository.documentLock(kind, id)
+
     private val _retours = MutableStateFlow<List<RetourClient>>(emptyList())
     val retours: StateFlow<List<RetourClient>> = _retours
 

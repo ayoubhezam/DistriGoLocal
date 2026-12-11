@@ -18,6 +18,9 @@ interface ClientPaymentDao {
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0.0) AS total FROM client_payments WHERE client_id = :clientId")
     suspend fun getPaymentTotalsForClient(clientId: Int): PaymentTotals
 
+    @Query("SELECT * FROM client_payments WHERE id = :id")
+    suspend fun getPaymentById(id: Int): ClientPaymentEntity?
+
     @Query("UPDATE client_payments SET amount = :amount WHERE id = :id")
     suspend fun updatePaymentAmount(id: Int, amount: Double)
 

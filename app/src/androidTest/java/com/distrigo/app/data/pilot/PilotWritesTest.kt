@@ -109,7 +109,7 @@ class PilotWritesTest {
         assertEquals(Who(me, me), who("tournees", lastId("tournees")))
     }
 
-    /** An edit keeps who recorded the sale, and with a role its author's name, whoever edits it. */
+    /** An edit keeps who recorded the sale, and with a role its author's name, whatever name the edit passes. */
     @Test
     fun anEditKeepsWhoRecordedTheSale() = runBlocking {
         identity = rep
@@ -117,8 +117,8 @@ class PilotWritesTest {
         products.createVente(client, null, "camion", listOf(sale(1.0)), null, 0.0, userName = "")
         val vente = lastId("ventes")
 
-        identity = manager
-        products.updateVente(vente, client, listOf(sale(2.0)), "corrigée", 0.0, userName = "")
+        // Its author edits it: since P1.6 nobody else may (the manager's edit is refused, DocumentLocksTest)
+        products.updateVente(vente, client, listOf(sale(2.0)), "corrigée", 0.0, userName = "Autre")
 
         assertEquals(Who(PilotIdentity.TEST_REP_ID, PilotIdentity.TEST_REP_ID), who("ventes", vente))
         assertEquals("Vendeur test", text("SELECT user_name FROM ventes WHERE id = $vente"))

@@ -23,6 +23,13 @@ class PilotIdentitySource(
     /** The identity now. */
     fun current(): PilotIdentity = resolve(license.value, account.value, debugRole.value)
 
+    /**
+     * The role, once it is known: null at launch while the license is still being read, unless a debug build has a role
+     * set by hand. What must never happen on a rep's phone waits for it (Housekeeping's pruning, P1.6).
+     */
+    fun knownRole(): PilotRole? =
+        if (license.value == LicenseState.Unchecked && !(debugBuild && debugRole.value != null)) null else current().role
+
     /** The identity, each time it changes: for screens. */
     val identity: Flow<PilotIdentity> =
         combine(license, account, debugRole) { l, a, d -> resolve(l, a, d) }.distinctUntilChanged()

@@ -72,6 +72,8 @@ fun RetourClientDetailScreen(
             )
         },
         onDismissError = { deleteError = null },
-        onBack         = onBack
+        onBack         = onBack,
+        // Another account's return, or the business's on a rep's phone (P1.6)
+        lock           = com.distrigo.app.ui.common.rememberDocumentLock(retour.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.RETOUR, retour.id) },
     )
 }

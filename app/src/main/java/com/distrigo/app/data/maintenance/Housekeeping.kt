@@ -23,6 +23,7 @@ import javax.inject.Singleton
 class Housekeeping @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: AppDatabase,
+    private val pilot: com.distrigo.app.data.pilot.PilotIdentitySource,
 ) {
     private val dir get() = File(context.noBackupFilesDir, "housekeeping")
     private val lastRun get() = File(dir, "last-run")
@@ -34,7 +35,8 @@ class Housekeeping @Inject constructor(
         if (RestoreInstaller.forApp(context).needsStart) return
         try {
             val sql = db.openHelper.writableDatabase
-            val pruned = pruneTombstones(sql, nowMs)
+            // With a role, tombstones are the outbox of deletes that sync sends (P4): kept whatever their age (P1.6)
+            val pruned = if (prunesTombstones(pilot.knownRole())) pruneTombstones(sql, nowMs) else 0
             val sweep = ImageSweep(ImageStore.imagesDir(context), File(dir, "unreferenced-photos"))
                 .run(ImageReferences.referencedHashes(sql), nowMs)
             dir.mkdirs()
@@ -57,6 +59,12 @@ class Housekeeping @Inject constructor(
          * its own horizon (the last time every device was seen) when it comes.
          */
         const val TOMBSTONE_HORIZON_DAYS = 90L
+
+        /**
+         * Whether tombstones are pruned by age for a phone of [role]: only with no role (every Solo phone). With a role,
+         * or while the role is not known yet at launch, they are kept (docs/p1_plan.md P1.6).
+         */
+        fun prunesTombstones(role: com.distrigo.app.data.pilot.PilotRole?): Boolean = role == com.distrigo.app.data.pilot.PilotRole.NONE
 
         /** Deletes the tombstones older than the horizon; returns how many. */
         fun pruneTombstones(sql: SupportSQLiteDatabase, nowMs: Long): Int =

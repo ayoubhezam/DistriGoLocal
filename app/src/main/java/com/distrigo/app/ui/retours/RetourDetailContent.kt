@@ -82,7 +82,9 @@ internal fun RetourDetailContent(
     deleteError   : String?,
     onDelete      : () -> Unit,
     onDismissError: () -> Unit,
-    onBack        : () -> Unit
+    onBack        : () -> Unit,
+    /** Why this phone may not delete the return (P1.6): a note in place of « Supprimer ». Null: deletable. */
+    lock          : com.distrigo.app.data.pilot.LockReason? = null,
 ) {
     val money = LocalMoneyFormatter.current
     var confirmDelete by remember { mutableStateOf(false) }
@@ -158,7 +160,9 @@ internal fun RetourDetailContent(
         }
 
         // ── The only action: a return is deleted, never edited ──
-        OutlinedButton(
+        if (lock != null) {
+            com.distrigo.app.ui.common.DocumentLockNote(lock, Modifier.padding(DsSpacing.lg))
+        } else OutlinedButton(
             onClick  = license.guarded { confirmDelete = true },
             enabled  = !deleting,
             modifier = Modifier.fillMaxWidth().padding(DsSpacing.lg).height(52.dp),

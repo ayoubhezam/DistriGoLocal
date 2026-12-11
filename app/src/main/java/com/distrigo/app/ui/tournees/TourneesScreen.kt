@@ -513,13 +513,15 @@ fun TourneeDetailScreen(
                         onDismiss = { showDeleteVenteInTournee = false; longPressVenteInTournee = null; deleteVenteError = "" }
                     )
                 } else {
+                    // Another account's sale, or the business's on a rep's phone: a note instead of « Supprimer » (P1.6)
+                    val lock = com.distrigo.app.ui.common.rememberDocumentLock(vente.id) { venteViewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.VENTE, vente.id) }
                     AlertDialog(
                         onDismissRequest = { longPressVenteInTournee = null },
                         title = { Text(vente.numberLabel) },
                         confirmButton = {},
                         dismissButton = {},
                         text = {
-                            Row(
+                            if (lock != null) com.distrigo.app.ui.common.DocumentLockNote(lock) else Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(DsShapes.medium)
@@ -569,6 +571,8 @@ fun TourneeDetailScreen(
                         // Both of the screen's former in-body actions live here now. The body
                         // is the list of clients and bons; adding a client and closing the tournée
                         // are things you do to the tournée, not things you read off it.
+                        // Another account's tournée, or the business's on a rep's phone: no edit or delete (P1.6)
+                        val tourneeLock = com.distrigo.app.ui.common.rememberDocumentLock(current.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.TOURNEE, current.id) }
                         DropdownMenu(expanded = showTourneeMenu, onDismissRequest = { showTourneeMenu = false }) {
                             if (current.status == "ouverte") {
                                 DropdownMenuItem(
@@ -582,7 +586,7 @@ fun TourneeDetailScreen(
                                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = DsColors.Primary) },
                                 onClick     = { showTourneeMenu = false; showStatusLegend = true }
                             )
-                            DropdownMenuItem(
+                            if (tourneeLock == null) DropdownMenuItem(
                                 text        = { Text(stringResource(R.string.tournees_edit_info)) },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = DsColors.Primary) },
                                 onClick     = { showTourneeMenu = false; onEditTournee(current) }
@@ -602,7 +606,10 @@ fun TourneeDetailScreen(
                                     onClick     = { showTourneeMenu = false; license.runOrExplain { showReopenDialog = current } }
                                 )
                             }
-                            if ((current.ventes_count ?: 0) == 0) {
+                            tourneeLock?.let { reason ->
+                                DropdownMenuItem(text = { com.distrigo.app.ui.common.DocumentLockNote(reason) }, onClick = { showTourneeMenu = false })
+                            }
+                            if (tourneeLock == null && (current.ventes_count ?: 0) == 0) {
                                 DropdownMenuItem(
                                     text        = { Text(stringResource(R.string.tournees_delete_tournee)) },
                                     leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = DsColors.Danger) },

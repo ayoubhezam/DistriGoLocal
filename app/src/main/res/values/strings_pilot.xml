@@ -9,4 +9,7 @@
     <string name="pilot_role_test_rep">Vendeur test</string>
     <string name="pilot_role_rep">Vendeur</string>
     <string name="pilot_debug_in_force">En vigueur : %1$s · %2$s</string>
+    <!-- A document this phone may not change (DocumentLock, P1.6): said where « Modifier » and « Supprimer » would be -->
+    <string name="pilot_locked_other_author">Enregistré par un autre compte : seul son auteur peut le modifier ou le supprimer.</string>
+    <string name="pilot_locked_business">Document de l\'entreprise : seul le gérant peut le modifier ou le supprimer.</string>
 </resources>

@@ -54,6 +54,9 @@ import com.distrigo.app.data.pilot.BonPlace
 import com.distrigo.app.data.pilot.TrustStampKind
 import com.distrigo.app.data.pilot.TrustStamper
 import com.distrigo.app.data.pilot.PilotIdentity
+import com.distrigo.app.data.pilot.DocumentLock
+import com.distrigo.app.data.pilot.LockReason
+import com.distrigo.app.data.pilot.LockedDocument
 import com.distrigo.app.R
 import com.distrigo.app.core.text.UiText
 class ProductRepository(
@@ -82,6 +85,30 @@ class ProductRepository(
 
     /** Strict stock ("Autoriser le stock négatif" off): see DepotStockGuard. */
     private val depotGuard = DepotStockGuard(db)
+
+    /** A document recorded by [createdBy] that this phone may not change is refused (docs/p1_plan.md P1.6). */
+    private fun requireUnlocked(createdBy: String?) {
+        DocumentLock.reason(pilot(), createdBy)?.let { refuse(it.note) }
+    }
+
+    /**
+     * Why the screens hide « Modifier » and « Supprimer » for this document; null when this phone may change it, or
+     * when it is gone. With no role, nothing is read.
+     */
+    suspend fun documentLock(kind: LockedDocument, id: Int): LockReason? {
+        val identity = pilot()
+        if (identity.role == PilotRole.NONE) return null
+        val author = when (kind) {
+            LockedDocument.VENTE -> db.venteDao().getVenteById(id)?.let { Author(it.created_by) }
+            LockedDocument.ENCAISSEMENT -> db.clientPaymentDao().getPaymentById(id)?.let { Author(it.created_by) }
+            LockedDocument.TOURNEE -> db.tourneeDao().getTourneeById(id)?.let { Author(it.created_by) }
+            LockedDocument.RETOUR -> db.retourClientDao().getRetourById(id)?.let { Author(it.created_by) }
+        } ?: return null
+        return DocumentLock.reason(identity, author.createdBy)
+    }
+
+    /** A document's author, null when it has none (recorded before the pilot). */
+    private class Author(val createdBy: String?)
 
 
     private fun ProductEntity.toProduct(codes: List<String>? = null): Product {
@@ -1522,6 +1549,7 @@ class ProductRepository(
         depotGuard.guard(productIdsOf(items)) {
             val existing = db.venteDao().getVenteById(id)
                 ?: refuse(R.string.error_vente_not_found, id)
+            requireUnlocked(existing.created_by)
             // A sale stays its client's: the edit never writes client_id, and another client's balance would be the one
             // recomputed while the real one stayed stale (FIN-06)
             if (existing.client_id != clientId) refuse(R.string.error_vente_client_changed)
@@ -1606,6 +1634,7 @@ class ProductRepository(
         db.withTransaction {
             val existing = db.venteDao().getVenteById(id)
                 ?: refuse(R.string.error_vente_not_found, id)
+            requireUnlocked(existing.created_by)
             // A sale its client returned goods from keeps them: deleting the returns too would move stock and the
             // balance behind the user's back, as a tournée with sales is kept (DB-01)
             if (db.retourClientDao().countForVente(id) > 0) refuse(R.string.error_vente_has_returns)
@@ -2134,6 +2163,7 @@ class ProductRepository(
 
     suspend fun deleteClientPayment(clientId: Int, paymentId: Int): Map<String, Any> {
         db.withTransaction {
+            db.clientPaymentDao().getPaymentById(paymentId)?.let { requireUnlocked(it.created_by) }
             db.trustStampDao().deleteForPayment(paymentId)
             db.clientPaymentDao().deletePaymentById(paymentId)
             clientDao.recomputeBalance(clientId)
@@ -2144,6 +2174,7 @@ class ProductRepository(
     suspend fun updateClientPayment(clientId: Int, paymentId: Int, amount: Double): Map<String, Any> {
         requirePayment(amount)
         db.withTransaction {
+            db.clientPaymentDao().getPaymentById(paymentId)?.let { requireUnlocked(it.created_by) }
             db.clientPaymentDao().updatePaymentAmount(paymentId, Amount.normalize(amount))
             clientDao.recomputeBalance(clientId)
         }
@@ -2265,6 +2296,7 @@ class ProductRepository(
         secteurs: List<TourneeSecteur> = emptyList()
     ): Map<String, Any> {
         db.withTransaction {
+            db.tourneeDao().getTourneeById(id)?.let { requireUnlocked(it.created_by) }
             db.tourneeDao().updateTourneeFields(id, nom, wilayaName, communeName, note)
             replaceTourneeSecteurs(id, secteurs)
         }
@@ -2298,6 +2330,7 @@ class ProductRepository(
      */
     suspend fun deleteTournee(id: Int): Map<String, Any> {
         val linked = db.withTransaction {
+            db.tourneeDao().getTourneeById(id)?.let { requireUnlocked(it.created_by) }
             val linkedVentes = db.venteDao().getVentesForTournee(id)
             if (linkedVentes.isNotEmpty()) return@withTransaction true
             // No foreign key cascades: nothing else would ever reach these rows again

@@ -17,6 +17,7 @@ import com.distrigo.app.data.model.Quantity
 import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.pilot.Authorship
 import com.distrigo.app.data.pilot.PilotIdentity
+import com.distrigo.app.data.pilot.DocumentLock
 import com.distrigo.app.data.pilot.PilotRole
 import com.distrigo.app.data.pilot.TrustStampKind
 import com.distrigo.app.data.pilot.TrustStamper
@@ -273,6 +274,8 @@ class RetourClientRepository(
 
     suspend fun deleteRetour(id: Int): Map<String, Any> {
         val retour = retourDao.getRetourById(id) ?: return mapOf("error" to "Retour introuvable")
+        // Another account's return, or the business's on a rep's phone, is not this phone's to delete (P1.6)
+        DocumentLock.reason(pilot(), retour.created_by)?.let { com.distrigo.app.core.text.refuse(it.note) }
         // Taking back what the return brought in may not leave the camion — or, under strict stock, the dépôt — below
         // zero: the goods may have been unloaded or sold since (STK-04)
         return DepotStockGuard(db).guardOrError(retourDao.getItemsForRetour(id).map { it.product_id }) {

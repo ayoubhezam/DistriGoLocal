@@ -146,6 +146,8 @@ fun VentesScreen(
                 onDismiss = { showDeleteDialog = false; longPressVente = null; deleteError = "" }
             )
         } else {
+            // Another account's sale, or the business's on a rep's phone: a note instead of the two actions (P1.6)
+            val lock = com.distrigo.app.ui.common.rememberDocumentLock(vente.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.VENTE, vente.id) }
             AlertDialog(
                 onDismissRequest = { longPressVente = null },
                 title            = { Text(vente.numberLabel) },
@@ -157,6 +159,7 @@ fun VentesScreen(
                 containerColor   = DsColors.Surface,
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(DsSpacing.sm)) {
+                        if (lock != null) com.distrigo.app.ui.common.DocumentLockNote(lock) else {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -185,6 +188,7 @@ fun VentesScreen(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, tint = DsColors.Danger, modifier = Modifier.size(20.dp))
                             Text(stringResource(R.string.ventes_delete_title), fontSize = DsTextSize.body, color = DsColors.Danger, fontWeight = FontWeight.Medium)
+                        }
                         }
                     }
                 },
@@ -715,6 +719,8 @@ fun VenteDetailScreen(
     var showReceiptPreview   by remember { mutableStateOf(false) }
     var showShareOptions     by remember { mutableStateOf(false) }
     var overflowMenuExpanded by remember { mutableStateOf(false) }
+    // Another account's sale, or the business's on a rep's phone: no « Modifier » or « Supprimer » (P1.6)
+    val lock = com.distrigo.app.ui.common.rememberDocumentLock(vente.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.VENTE, vente.id) }
 
     // The receipt header names the client's type and secteur, which the vente does not carry —
     // it snapshots only the name. Read live by id rather than snapshotted onto the sale, so every
@@ -814,7 +820,10 @@ fun VenteDetailScreen(
                     expanded         = overflowMenuExpanded,
                     onDismissRequest = { overflowMenuExpanded = false }
                 ) {
-                    onEdit?.let { edit ->
+                    lock?.let { reason ->
+                        DropdownMenuItem(text = { com.distrigo.app.ui.common.DocumentLockNote(reason) }, onClick = { overflowMenuExpanded = false })
+                    }
+                    if (lock == null) onEdit?.let { edit ->
                         DropdownMenuItem(
                             text        = { Text(stringResource(R.string.common_action_edit)) },
                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = DsColors.Primary) },
@@ -824,7 +833,7 @@ fun VenteDetailScreen(
                             }
                         )
                     }
-                    DropdownMenuItem(
+                    if (lock == null) DropdownMenuItem(
                         text        = { Text(stringResource(R.string.common_action_delete), color = DsColors.Danger) },
                         leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = DsColors.Danger) },
                         onClick     = {

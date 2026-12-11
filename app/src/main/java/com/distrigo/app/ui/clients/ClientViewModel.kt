@@ -51,6 +51,10 @@ class ClientViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
+    /** Why this phone may not edit or delete the document (docs/p1_plan.md P1.6); null when it may. */
+    suspend fun lockOf(kind: com.distrigo.app.data.pilot.LockedDocument, id: Int): com.distrigo.app.data.pilot.LockReason? =
+        repository.documentLock(kind, id)
+
     /**
      * Set when the list picks clients for a quartier (« Ajouter des clients »): it then lists only those not in it
      * already, as the query reads them. Null for the Clients list itself.

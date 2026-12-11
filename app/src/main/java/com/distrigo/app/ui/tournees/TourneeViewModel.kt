@@ -33,6 +33,10 @@ class TourneeViewModel @Inject constructor(
     productViews               : ProductViewStore,
 ) : ViewModel() {
 
+    /** Why this phone may not edit or delete the document (docs/p1_plan.md P1.6); null when it may. */
+    suspend fun lockOf(kind: com.distrigo.app.data.pilot.LockedDocument, id: Int): com.distrigo.app.data.pilot.LockReason? =
+        repository.documentLock(kind, id)
+
     /**
      * Step 02 of a van sale: what the camion carries, searched and filtered. Held here, for the whole
      * Tournées section, so its cached pages are there on a sale's first frame — see ProductPicker.

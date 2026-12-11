@@ -194,6 +194,42 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   1. As « Vendeur test », record a sale.
   2. As « Gérant », that sale shows no edit or delete, with the note in French and in Arabic.
   3. As « Aucun », everything is editable as today.
+- **As built (`business/s1`, P1.6):** `DocumentLock.reason(identity, createdBy)` gives `OTHER_AUTHOR` or `BUSINESS`
+  (null author, on a rep's phone), else null. The role `none` locks nothing.
+  - **The repository:** `ProductRepository.requireUnlocked` refuses `updateVente`, `deleteVente`,
+    `updateClientPayment`, `deleteClientPayment`, `updateTournee` and `deleteTournee`, inside their transactions, with
+    the note as the message. `RetourClientRepository.deleteRetour` refuses the same way (a return is never edited).
+    `ClientPaymentDao.getPaymentById` is new: a DAO query, no schema.
+  - **The screens:** `ProductRepository.documentLock(kind, id)` (`LockedDocument`: vente, encaissement, tournée,
+    retour) is read through each view model's `lockOf` and `rememberDocumentLock` (`ui/common/DocumentLockNote.kt`),
+    for the one document shown. Where « Modifier » and « Supprimer » were, `DocumentLockNote` says why:
+    - a sale's long-press, in Ventes and in a tournée;
+    - a sale's detail menu;
+    - the tournée's menu (« Modifier les informations », « Supprimer la tournée »; adding a client and closing stay);
+    - an encaissement's long-press, on the client page and in the Clients section;
+    - a client return's detail.
+
+    While the lock is read (one row), the actions show for a moment; the repository refuses anyway.
+  - **Tombstones:** `Housekeeping` prunes them by age only when `PilotIdentitySource.knownRole()` is `NONE`. That
+    answer is null at launch until the license is read (unless a debug build has a role set), so a rep's phone never
+    prunes its outbox of deletes by mistake.
+  - **Not locked:** closing or reopening a tournée, and adding clients to it (they edit no recorded document);
+    chargements (the manager's only, P6).
+  - **Tests:** `DocumentLockTest` (6 unit: the role × author table, pruning, the role known only once the license is
+    read). `DocumentLocksTest` (4 on the emulator): the manager is refused a rep's sale, encaissement, tournée and
+    return, and nothing changes; a document without an author is the manager's, not the rep's; with no role, nothing is
+    locked. `PilotWritesTest.anEditKeepsWhoRecordedTheSale` now has the author edit (P1.2's manager edit is refused
+    since P1.6). 1000 unit tests; 21 pilot tests and 438 data tests on the emulator (1 failure, unrelated: see below).
+  - **Walk** (emulator, 2026-12-11, from « pilot-ready », not saved):
+    - « Vendeur test » sold V-E13F-000003 on a new tournée.
+    - As « Gérant »: its long-press, its detail menu and the tournée's menu show « Enregistré par un autre compte… »
+      in place of « Supprimer » and « Modifier ». In Arabic: « سُجّل من حساب آخر… », right to left.
+    - As « Aucun »: « Supprimer la vente » and « Modifier les informations » are back.
+    - A sale made as « Aucun » (no author), seen as « Vendeur test »: « Document de l'entreprise : seul le gérant peut
+      le modifier ou le supprimer. »
+  - **Seen on the way:** `AutoBackupRunnerTest.theFirstRunSavesAVerifiedBackupToThePickedFolder` still expects the
+    file name `DistriGo-auto-…`, from before the DISTRONIQ rename on `main` (557b263). It fails on `main` too; a
+    one-line fix there.
 
 ### P1.7 The Solo pass, and P1 closed
 
