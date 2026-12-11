@@ -99,6 +99,30 @@ class TrustStampsTest {
         assertEquals(0L, count())
     }
 
+    /** P1.5: a rep's tournée sale keeps where it was made, or why that is unknown; without a role, nothing. */
+    @Test
+    fun aRepsBonKeepsItsPlaceOrWhyThereIsNone() = runBlocking {
+        products.createVente(client, null, "camion", listOf(line(1.0)), null, 0.0, place = BonPlace.At(31.62, -2.21, 9.0, 4_000L, mock = true))
+        with(db.trustStampDao().getForSubject(uuid("ventes")).single()) {
+            assertEquals(31.62, lat!!, 0.0)
+            assertEquals(-2.21, lng!!, 0.0)
+            assertEquals(9.0, accuracy_m!!, 0.0)
+            assertEquals(4_000L, fix_age_ms)
+            assertEquals(true, mock_location)
+            assertNull(gps_issue)
+        }
+
+        products.createVente(client, null, "camion", listOf(line(1.0)), null, 0.0, place = BonPlace.Unknown(GpsIssue.NO_PERMISSION))
+        with(db.trustStampDao().getForSubject(uuid("ventes")).single()) {
+            assertEquals(GpsIssue.NO_PERMISSION, gps_issue)
+            assertNull(lat)
+        }
+
+        identity = PilotIdentity.NONE
+        products.createVente(client, null, "camion", listOf(line(1.0)), null, 0.0, place = BonPlace.At(1.0, 1.0, 1.0, 1L, mock = false))
+        assertEquals(2L, count())
+    }
+
     @Test
     fun anEditKeepsTheFirstStamp() = runBlocking {
         sell(1.0)

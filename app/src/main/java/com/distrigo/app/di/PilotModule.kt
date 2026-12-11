@@ -32,6 +32,12 @@ object PilotModule {
         debug: PilotDebugStore,
     ): PilotIdentitySource = PilotIdentitySource(license.state, auth.state, debug.role, debugBuild = BuildConfig.DEBUG)
 
+    /** Where a rep's bon is made (docs/p1_plan.md P1.5): asked only by a « Vendeur » phone's tournée sale. */
+    @Provides
+    @Singleton
+    fun provideLocationSource(@ApplicationContext context: Context): com.distrigo.app.data.pilot.LocationSource =
+        com.distrigo.app.data.pilot.AndroidLocationSource(context)
+
     @Provides
     @Singleton
     fun provideTrustStamper(license: LicenseManager, @ApplicationContext context: Context): TrustStamper =

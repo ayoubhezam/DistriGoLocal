@@ -144,6 +144,32 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   1. As « Vendeur test », sell: the stamp holds that position.
   2. Refuse the permission: `no_permission`. Turn location off: `location_off`.
   3. As « Gérant » or « Aucun »: no prompt and no position.
+- **As built (`business/s1`, P1.5):** `BonLocator` (rules) over `LocationSource` (`AndroidLocationSource`: fused
+  location, from `di/PilotModule.kt`). `TourneeVenteFormSessionViewModel` makes a locator only when the role is
+  « Vendeur » at the form's opening, and starts it each time the sale's client is set: picked, preset by the tournée,
+  or from a resumed draft. One request per sale: the last known fix, and one fresh high-accuracy fix.
+  - **Best fix:** a fix newer by more than a minute wins; otherwise the more accurate one. A fix without an accuracy
+    loses to one with it. The age is measured on the uptime clock, from the fix's own `elapsedRealtimeNanos`.
+  - **At save,** `session.bonPlace()` is read and never waited for. With no fix, the reason in order:
+    `no_permission`, then `location_off`, then `no_fix` (requested, nothing yet). A fix already held stays, even if
+    the permission is withdrawn before the save.
+  - **The prompt** (`BonLocationPrompt` in `TourneeVenteFormNavGraph`): Android's own dialog, asking fine and
+    coarse location, once per sale (`locationAsked`, kept in the saved state), as soon as the client is known. It is
+    shown only while the permission is missing. Whatever the answer, the request is retried, and the sale goes on.
+  - **Where the place goes:** `createVente(place = …)` passes it through to the bon's stamp (`TimeReading.stamp(kind,
+    subject, place)`). The dépôt sale form passes none: its stamp has no GPS columns and no `gps_issue`.
+  - **Tests:** `BonLocatorTest` (12 unit: age, accuracy and fake flag; each missing case; one request; the
+    permission granted at the prompt; best fix; the stamp's columns). `TrustStampsTest` gains one case on the
+    emulator: a rep's bon keeps its place or its reason, and role `none` stamps nothing. 994 unit tests; 17 pilot
+    tests on the emulator.
+  - **Walk** (emulator, 2026-12-11, from « pilot-ready », not saved):
+    - As « Vendeur test », on a new tournée in Abadla, the first sale showed Android's prompt (« While using the
+      app »).
+    - With the position set by `geo fix` to Béchar: lat 31.6174, lng −2.2162, 5 m, fix 20 s old, `mock` false.
+      The emulator's default position before the `geo fix` gave Mountain View, 48 s old, as expected.
+    - « Don't allow »: the sale saved, with `no_permission`. Location turned off: `location_off`.
+    - As « Gérant », then « Aucun », with the permission withdrawn: no prompt, no stamp. The « Aucun » sale has no
+      `created_by`, `rep_id` or `user_name`, as in Solo.
 
 ### P1.6 Locks, and deletes kept for sync
 

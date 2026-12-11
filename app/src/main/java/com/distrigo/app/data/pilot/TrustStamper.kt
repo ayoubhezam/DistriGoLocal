@@ -26,10 +26,16 @@ data class TimeReading(
     val elapsedMs: Long,
     val bootCount: Int?,
 ) {
-    fun stamp(kind: String, subjectUuid: String) = TrustStampEntity(
-        kind = kind, subject_uuid = subjectUuid, wall_at = wallAt, auto_time = autoTime,
-        floor_at = floorAt, elapsed_ms = elapsedMs, boot_count = bootCount,
-    )
+    /** The stamp of [kind] for [subjectUuid]; a bon's carries [place] (P1.5), the other kinds none. */
+    fun stamp(kind: String, subjectUuid: String, place: BonPlace? = null): TrustStampEntity {
+        val at = place as? BonPlace.At
+        return TrustStampEntity(
+            kind = kind, subject_uuid = subjectUuid, wall_at = wallAt, auto_time = autoTime,
+            floor_at = floorAt, elapsed_ms = elapsedMs, boot_count = bootCount,
+            lat = at?.lat, lng = at?.lng, accuracy_m = at?.accuracyM, fix_age_ms = at?.fixAgeMs, mock_location = at?.mock,
+            gps_issue = (place as? BonPlace.Unknown)?.issue,
+        )
+    }
 
     companion object {
         /**

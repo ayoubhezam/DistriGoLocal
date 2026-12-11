@@ -151,6 +151,8 @@ class VenteViewModel @Inject constructor(
         tourneeDraftId : Int? = null,
         /** The remise on the whole sale, as typed (docs/remise_plan.md). No default: each form says what it holds. */
         remise      : Remise.Typed,
+        /** A rep's tournée sale: where it was made (docs/p1_plan.md P1.5). Null from the other forms. */
+        place       : com.distrigo.app.data.pilot.BonPlace? = null,
         onSuccess   : () -> Unit,
         onError     : (String) -> Unit
     ) {
@@ -158,7 +160,7 @@ class VenteViewModel @Inject constructor(
             try {
                 repository.createVente(
                     clientId, tourneeId, source, items, note, montantPaye, userName, draftId, tourneeDraftId,
-                    remise = remise,
+                    remise = remise, place = place,
                 )
                 onSuccess()
             } catch (e: Exception) {

@@ -50,6 +50,7 @@ import com.distrigo.app.data.pilot.Authorship
 import com.distrigo.app.data.pilot.OpenTourneeScope
 import com.distrigo.app.data.pilot.PilotRole
 import com.distrigo.app.data.pilot.TimeReading
+import com.distrigo.app.data.pilot.BonPlace
 import com.distrigo.app.data.pilot.TrustStampKind
 import com.distrigo.app.data.pilot.TrustStamper
 import com.distrigo.app.data.pilot.PilotIdentity
@@ -74,9 +75,9 @@ class ProductRepository(
      */
     private fun stampTime(): TimeReading? = if (pilot().role == PilotRole.REP) stamper()?.read() else null
 
-    /** Inside the event's transaction: a stamp with [time], when there is one. */
-    private suspend fun stamp(time: TimeReading?, kind: String, subjectUuid: String) {
-        if (time != null) db.trustStampDao().insert(time.stamp(kind, subjectUuid))
+    /** Inside the event's transaction: a stamp with [time], when there is one; a bon's with its [place] (P1.5). */
+    private suspend fun stamp(time: TimeReading?, kind: String, subjectUuid: String, place: BonPlace? = null) {
+        if (time != null) db.trustStampDao().insert(time.stamp(kind, subjectUuid, place))
     }
 
     /** Strict stock ("Autoriser le stock négatif" off): see DepotStockGuard. */
@@ -1417,6 +1418,8 @@ class ProductRepository(
         tourneeDraftId: Int? = null,
         /** The remise on the whole sale, as typed (docs/remise_plan.md): taken off the lines' total, which then is the net. */
         remise: Remise.Typed = Remise.Typed.NONE,
+        /** Where a rep's tournée sale was made, for its stamp (docs/p1_plan.md P1.5); null from the other forms. */
+        place: BonPlace? = null,
     ): Map<String, Any> {
         val time = stampTime()
         depotGuard.guard(productIdsOf(items)) {
@@ -1451,7 +1454,7 @@ class ProductRepository(
                     created_by = who.createdBy, rep_id = who.repId,
                 )
             ).toInt()
-            stamp(time, TrustStampKind.BON, venteUuid)
+            stamp(time, TrustStampKind.BON, venteUuid, place)
 
             val movementEntities = mutableListOf<StockMovementEntity>()
 

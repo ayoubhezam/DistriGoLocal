@@ -72,8 +72,36 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
     private val draftRepository  : TourneeVenteDraftRepository,
     private val productRepository: ProductRepository,
     businessSettings             : BusinessSettingsRepository,
-    private val savedState       : SavedStateHandle
+    private val savedState       : SavedStateHandle,
+    pilot                        : com.distrigo.app.data.pilot.PilotIdentitySource,
+    locationSource               : com.distrigo.app.data.pilot.LocationSource,
 ) : ViewModel(), DraftAutosaveHost<TourneeVenteDraftSnapshot> {
+
+    // ── Where the bon is made (Business pilot, docs/p1_plan.md P1.5) ─────────
+    // Only on a « Vendeur » phone; a manager's phone and every Solo phone never ask for a location.
+
+    private val locator: com.distrigo.app.data.pilot.BonLocator? =
+        if (pilot.current().role == com.distrigo.app.data.pilot.PilotRole.REP) com.distrigo.app.data.pilot.BonLocator(locationSource)
+        else null
+
+    /** Whether this sale wants a position: Android's permission prompt is shown only then. */
+    val locatesBon: Boolean get() = locator != null
+
+    /** Android's permission prompt was shown during this sale (once per sale, whatever its answer). */
+    var locationAsked: Boolean
+        get() = savedState.get<Boolean>(KEY_LOCATION_ASKED) == true
+        set(value) { savedState[KEY_LOCATION_ASKED] = value }
+
+    /** The one location request: when the client is known, and again after Android's prompt. */
+    fun locateBon() { locator?.start() }
+
+    /** At save: where the bon was made, or why that is unknown; null when this phone does not locate bons. */
+    fun bonPlace(): com.distrigo.app.data.pilot.BonPlace? = locator?.place()
+
+    override fun onCleared() {
+        locator?.stop()
+        super.onCleared()
+    }
 
     /** The largest remise allowed, in % of the lines; null for none. The repository checks it again on save. */
     val remiseMaxPct: StateFlow<Double?> = businessSettings.observeRemiseMaxPct()
@@ -114,6 +142,10 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
     // Step 02's list, its search and its filters are the Tournées section's — see TourneeViewModel.camionProducts.
 
     init {
+        // The client known (picked, set by the tournée, or from a resumed draft): the location request starts
+        if (locator != null) {
+            viewModelScope.launch { _formClient.collect { if (it != null) locator.start() } }
+        }
         // A cart line's camion stock can move elsewhere (a chargement, a perte) while a sale is being
         // written; the stepper's ceiling and "Disponible" line follow it. UX only — createVente
         // re-checks the camion at save time regardless. Only the cart's own products are watched.
@@ -462,5 +494,6 @@ class TourneeVenteFormSessionViewModel @Inject constructor(
         const val KEY_DRAFT_ID   = "tv_session_draft_id"
         const val KEY_LAST_STEP  = "tv_session_last_step"
         const val KEY_TOURNEE_ID = "tv_session_tournee_id"
+        const val KEY_LOCATION_ASKED = "tv_session_location_asked"
     }
 }

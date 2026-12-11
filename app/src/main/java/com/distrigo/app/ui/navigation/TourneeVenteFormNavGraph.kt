@@ -118,8 +118,32 @@ private fun tourneeVenteFormSession(
     val clientId  = graphEntry.arguments?.getInt("clientId")?.takeIf { it != -1 }
     val draftId   = graphEntry.arguments?.getInt("draftId")?.takeIf { it != -1 }
     LaunchedEffect(Unit) { session.beginOrResumeSession(tourneeId, clientId, draftId) }
+    BonLocationPrompt(session)
 
     return session
+}
+
+/**
+ * A rep's sale (docs/p1_plan.md P1.5): once its client is known, Android's own location prompt, once per sale, when
+ * the app may not use the location yet. Whatever the answer, the sale goes on; a refusal is the bon's
+ * `gps_issue = no_permission`. A manager's phone and every Solo phone never get here ([locatesBon] false).
+ */
+@Composable
+private fun BonLocationPrompt(session: TourneeVenteFormSessionViewModel) {
+    if (!session.locatesBon) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val client by session.formClient.collectAsStateWithLifecycle()
+    val prompt = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { session.locateBon() }
+    LaunchedEffect(client != null) {
+        if (client == null || session.locationAsked) return@LaunchedEffect
+        val granted = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (granted) return@LaunchedEffect
+        session.locationAsked = true
+        prompt.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 }
 
 fun NavGraphBuilder.tourneeVenteFormGraph(
@@ -691,6 +715,8 @@ fun NavGraphBuilder.tourneeVenteFormGraph(
                         // still there to resume.
                         tourneeDraftId = session.draftId,
                         remise      = typedRemise,
+                        // A rep's bon: where it was made, read now and never waited for (P1.5)
+                        place       = session.bonPlace(),
                         onSuccess   = {
                             session.onCommitted()
                             viewModel.refreshAfterVenteChange(tourneeId)
