@@ -101,7 +101,7 @@ class AutoBackupRunnerTest {
 
         val outcome = nextDay() as AutoBackupOutcome.Saved
 
-        assertEquals("DistriGo-auto-2026-09-19-030000.distrigo", outcome.fileName)
+        assertEquals("DISTRONIQ-auto-2026-09-19-030000.distrigo", outcome.fileName)
         assertFalse(outcome.inPrivateStorage)
         assertEquals("DistriGo", outcome.folderName)
         val file = File(pickedDir, outcome.fileName)
