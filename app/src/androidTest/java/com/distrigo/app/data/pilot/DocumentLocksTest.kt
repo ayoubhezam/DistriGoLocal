@@ -103,10 +103,52 @@ class DocumentLocksTest {
         assertEquals(LockReason.OTHER_AUTHOR, products.documentLock(LockedDocument.RETOUR, retour))
         assertRefused(LockReason.OTHER_AUTHOR) { products.deleteClientPayment(client, payment) }
         assertRefused(LockReason.OTHER_AUTHOR) { products.updateClientPayment(client, payment, 80.0) }
-        assertRefused(LockReason.OTHER_AUTHOR) { products.updateTournee(tournee, "Ouest", null, null, null) }
-        assertRefused(LockReason.OTHER_AUTHOR) { products.deleteTournee(tournee) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.updateTournee(tournee, "Ouest", null, null, null) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.deleteTournee(tournee) }
         assertRefused(LockReason.OTHER_AUTHOR) { retours.deleteRetour(retour) }
         assertEquals(before, snapshot())
+    }
+
+    /** A rep's tournée is sold in, visited, closed, reopened and given or relieved of clients by the rep only (rule 1). */
+    @Test
+    fun theManagerNeitherClosesReopensNorChangesTheClientsOfARepsTournee() = runBlocking {
+        identity = rep
+        products.createTournee("Est", null, null, null)
+        val tournee = lastId("tournees")
+        products.addClientsToTournee(tournee, listOf(client))
+        val before = snapshot()
+
+        identity = manager
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.closeTournee(tournee) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.addClientsToTournee(tournee, listOf(client)) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.removeClientFromTournee(tournee, client) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.createVente(client, tournee, "camion", listOf(line(1.0)), null, 0.0) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.markTourneeClientVisited(tournee, client) }
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.setCurrentTourneeClient(tournee, client) }
+        assertEquals(before, snapshot())
+
+        // A dépôt sale stays the manager's to make
+        products.createVente(client, null, "depot", listOf(line(1.0)), null, 0.0)
+        assertEquals(1L, count("ventes"))
+        assertNull(text("SELECT tournee_id FROM ventes"))
+        products.deleteVente(lastId("ventes"))
+
+        // Closed by the rep, it is not reopened by the manager either
+        identity = rep
+        products.createVente(client, tournee, "camion", listOf(line(1.0)), null, 0.0)
+        products.markTourneeClientVisited(tournee, client)
+        assertEquals(1L, count("ventes"))
+        products.closeTournee(tournee)
+        val closed = snapshot()
+        identity = manager
+        assertRefused(LockReason.OTHER_AUTHOR, TOURNEE) { products.reopenTournee(tournee) }
+        assertEquals(closed, snapshot())
+
+        // The rep may, all of it
+        identity = rep
+        products.reopenTournee(tournee)
+        products.removeClientFromTournee(tournee, client)
+        assertEquals(0L, count("tournee_clients"))
     }
 
     @Test
@@ -123,11 +165,13 @@ class DocumentLocksTest {
         assertEquals(0L, count("client_payments"))
     }
 
-    private suspend fun assertRefused(reason: LockReason, write: suspend () -> Unit) {
+    private suspend fun assertRefused(reason: LockReason, kind: LockedDocument? = null, write: suspend () -> Unit) {
         val error = runCatching { write() }.exceptionOrNull()
         assertTrue("expected a refusal, got $error", error is UserFacingException)
-        assertEquals(reason.note, ((error as UserFacingException).text as com.distrigo.app.core.text.UiText.Res).id)
+        assertEquals(reason.noteFor(kind), ((error as UserFacingException).text as com.distrigo.app.core.text.UiText.Res).id)
     }
+
+    private val TOURNEE = LockedDocument.TOURNEE
 
     private suspend fun sell(quantity: Double) {
         products.createVente(client, null, "camion", listOf(line(quantity)), null, 0.0)
@@ -143,6 +187,9 @@ class DocumentLocksTest {
         number("SELECT balance FROM clients WHERE id = $client"),
         number("SELECT COALESCE(SUM(total), 0) FROM ventes"),
         text("SELECT GROUP_CONCAT(nom) FROM tournees"),
+        text("SELECT GROUP_CONCAT(status) FROM tournees"),
+        count("tournee_clients"),
+        text("SELECT GROUP_CONCAT(status) FROM tournee_clients"),
     )
 
     private fun count(table: String): Long = sql.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getLong(0) }

@@ -93,18 +93,21 @@ class PilotWritesTest {
         identity = manager
         val me = manager.userId
         products.createChargement(null, listOf(line("vers_camion", 5.0)))
-        products.createVente(client, tournee, "camion", listOf(sale(1.0)), null, 0.0, userName = "")
+        // A dépôt sale names no camion. A sale in the rep's tournée is the rep's to make since P1.6 (DocumentLocksTest)
+        products.createVente(client, null, "depot", listOf(sale(1.0)), null, 0.0, userName = "")
         products.addClientPayment(client, 50.0, null)
         val sold = db.recordedSale(client, "camion", product to 1.0)
         assertNull(retours.createRetour(client, sold.venteId, "camion", "2026-12-09", "Client insatisfait", null, listOf(sold.returning(0, 1.0)))["error"])
 
         assertEquals(Who(PilotIdentity.TEST_REP_ID, PilotIdentity.TEST_REP_ID), who("tournees", tournee))
         assertEquals(Who(me, null), who("chargements", lastId("chargements")))
-        assertEquals(Who(me, PilotIdentity.TEST_REP_ID), who("ventes", lastId("ventes", "created_by IS NOT NULL")))
+        assertEquals(Who(me, null), who("ventes", lastId("ventes", "created_by IS NOT NULL")))
         assertEquals(Who(me, null), who("client_payments", lastId("client_payments")))
         assertEquals(Who(me, PilotIdentity.TEST_REP_ID), who("retour_client", lastId("retour_client")))
-        // A manager's tournée is the manager's: whoever opens it drives it
+        // A manager's tournée is the manager's: whoever opens it drives it (the rep closes the rep's own, P1.6)
+        identity = rep
         products.closeTournee(tournee)
+        identity = manager
         products.createTournee("Tournée Ouest", null, null, null)
         assertEquals(Who(me, me), who("tournees", lastId("tournees")))
     }

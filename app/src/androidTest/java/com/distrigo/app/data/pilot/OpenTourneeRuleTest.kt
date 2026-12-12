@@ -107,13 +107,14 @@ class OpenTourneeRuleTest {
         products.closeTournee(first)
         open("Nord")
 
+        // The manager's own open tournée does not count for the rep. Since P1.6 only the rep reopens the rep's
+        // tournée (rule 1; the manager is refused, DocumentLocksTest)
         identity = manager
         open("Ouest")
+        identity = rep
         assertRefused { products.reopenTournee(first) }
 
-        identity = rep
         products.closeTournee(lastIdNamed("Nord"))
-        identity = manager
         products.reopenTournee(first)
         assertEquals("ouverte", text("SELECT status FROM tournees WHERE id = $first"))
         assertEquals(2L, openCount())

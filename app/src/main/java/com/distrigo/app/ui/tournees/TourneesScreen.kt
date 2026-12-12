@@ -489,6 +489,20 @@ fun TourneeDetailScreen(
                 CircularProgressIndicator(color = DsColors.Primary)
             }
         } else {
+            // Another account's tournée, or the business's on a rep's phone: nothing on it changes here (P1.6, rule 1)
+            val tourneeLock = com.distrigo.app.ui.common.rememberDocumentLock(current.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.TOURNEE, current.id) }
+            var showTourneeLock by remember { mutableStateOf(false) }
+            if (showTourneeLock && tourneeLock != null) {
+                AlertDialog(
+                    onDismissRequest = { showTourneeLock = false },
+                    title            = { Text(current.nom) },
+                    text             = { com.distrigo.app.ui.common.DocumentLockNote(tourneeLock, kind = com.distrigo.app.data.pilot.LockedDocument.TOURNEE) },
+                    confirmButton    = { TextButton(onClick = { showTourneeLock = false }) { Text(stringResource(R.string.common_action_close)) } },
+                    containerColor    = DsColors.Surface,
+                    titleContentColor = DsColors.TextPrimary,
+                    textContentColor  = DsColors.TextSecondary
+                )
+            }
             longPressVenteInTournee?.let { vente ->
                 if (showDeleteVenteInTournee) {
                     com.distrigo.app.ui.ventes.VenteDeleteDialog(
@@ -571,10 +585,8 @@ fun TourneeDetailScreen(
                         // Both of the screen's former in-body actions live here now. The body
                         // is the list of clients and bons; adding a client and closing the tournée
                         // are things you do to the tournée, not things you read off it.
-                        // Another account's tournée, or the business's on a rep's phone: no edit or delete (P1.6)
-                        val tourneeLock = com.distrigo.app.ui.common.rememberDocumentLock(current.id) { viewModel.lockOf(com.distrigo.app.data.pilot.LockedDocument.TOURNEE, current.id) }
                         DropdownMenu(expanded = showTourneeMenu, onDismissRequest = { showTourneeMenu = false }) {
-                            if (current.status == "ouverte") {
+                            if (tourneeLock == null && current.status == "ouverte") {
                                 DropdownMenuItem(
                                     text        = { Text(stringResource(R.string.tournees_add_client)) },
                                     leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, tint = DsColors.Primary) },
@@ -591,7 +603,9 @@ fun TourneeDetailScreen(
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = DsColors.Primary) },
                                 onClick     = { showTourneeMenu = false; onEditTournee(current) }
                             )
-                            if (current.status == "ouverte") {
+                            if (tourneeLock != null) {
+                                // Neither closed nor reopened here: the note below says why
+                            } else if (current.status == "ouverte") {
                                 DropdownMenuItem(
                                     text        = { Text(stringResource(R.string.tournees_close_tournee)) },
                                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = DsColors.Danger) },
@@ -607,7 +621,7 @@ fun TourneeDetailScreen(
                                 )
                             }
                             tourneeLock?.let { reason ->
-                                DropdownMenuItem(text = { com.distrigo.app.ui.common.DocumentLockNote(reason) }, onClick = { showTourneeMenu = false })
+                                DropdownMenuItem(text = { com.distrigo.app.ui.common.DocumentLockNote(reason, kind = com.distrigo.app.data.pilot.LockedDocument.TOURNEE) }, onClick = { showTourneeMenu = false })
                             }
                             if (tourneeLock == null && (current.ventes_count ?: 0) == 0) {
                                 DropdownMenuItem(
@@ -689,6 +703,8 @@ fun TourneeDetailScreen(
                     // the tournée, which is not a function of what is typed in the search box.
                     tourneeVentes       = ventes,
                     isOpen              = current.status == "ouverte",
+                    // Another account's tournée: its clients are seen, not sold to or visited, here (rule 1)
+                    onLocked            = if (tourneeLock != null) ({ showTourneeLock = true }) else null,
                     onCreateSale        = { cid -> onCreateVente(cid, tourneeClients.find { it.client.id == cid }?.client?.name) },
                     onMarkVisitedNoSale = { cid -> license.runOrExplain { viewModel.markTourneeClientVisited(tourneeId, cid, onSuccess = {}, onError = {}) } },
                     onAddClient         = { onAddClients() },
@@ -1315,7 +1331,9 @@ private fun TourneeClientStrip(
     onMarkVisitedNoSale : (Int) -> Unit,
     onAddClient         : () -> Unit,
     onRemoveClient      : (Int) -> Unit,
-    onReopenSaleForVisited : (Int) -> Unit
+    onReopenSaleForVisited : (Int) -> Unit,
+    /** Set on another account's tournée: no « + », and a client's tap says why instead of opening its actions. */
+    onLocked            : (() -> Unit)? = null,
 ) {
     var sheetClientId by remember { mutableStateOf<Int?>(null) }
     val clientIdsWithVente = tourneeVentes.map { it.client_id }.toSet()
@@ -1328,7 +1346,7 @@ private fun TourneeClientStrip(
     ) {
         // Leads the strip rather than trailing it: at the end it sat past however many clients
         // the tournée has and needed a scroll to reach, while here it is always in the same place.
-        if (isOpen) {
+        if (isOpen && onLocked == null) {
             item(key = "add_client") {
                 TourneeAddClientAvatarItem(onClick = onAddClient)
             }
@@ -1338,8 +1356,8 @@ private fun TourneeClientStrip(
             TourneeClientAvatarItem(
                 info      = info,
                 hasVente  = info.client.id in clientIdsWithVente,
-                onTap     = { sheetClientId = info.client.id },
-                onLongTap = { sheetClientId = info.client.id }
+                onTap     = { onLocked?.invoke() ?: run { sheetClientId = info.client.id } },
+                onLongTap = { onLocked?.invoke() ?: run { sheetClientId = info.client.id } }
             )
         }
     }

@@ -87,8 +87,16 @@ class ProductRepository(
     private val depotGuard = DepotStockGuard(db)
 
     /** A document recorded by [createdBy] that this phone may not change is refused (docs/p1_plan.md P1.6). */
-    private fun requireUnlocked(createdBy: String?) {
-        DocumentLock.reason(pilot(), createdBy)?.let { refuse(it.note) }
+    private fun requireUnlocked(createdBy: String?, kind: LockedDocument? = null) {
+        DocumentLock.reason(pilot(), createdBy)?.let { refuse(it.noteFor(kind)) }
+    }
+
+    /**
+     * A tournée is changed only by its author (rule 1): its fields, its clients, its visits, its status, and the
+     * sales made in it. The manager's forced close, with a reason, comes in P6.
+     */
+    private suspend fun requireTourneeUnlocked(id: Int) {
+        db.tourneeDao().getTourneeById(id)?.let { requireUnlocked(it.created_by, LockedDocument.TOURNEE) }
     }
 
     /**
@@ -1453,6 +1461,8 @@ class ProductRepository(
             val gross = Amount.documentTotal(items.map { Amount.lineTotal(it.lineQuantity(), (it["unit_price"] as Number).toDouble()) })
             val now = java.time.Instant.now().toString()
             requireDocumentAmounts(items, "unit_price", montantPaye, gross)
+            // A sale in a tournée is its author's to make; a dépôt sale is anyone's
+            if (tourneeId != null) requireTourneeUnlocked(tourneeId)
             val applied = requireRemise(remise, gross, maximum = db.businessSettingsDao().remiseMaxPct())
             val total = Remise.net(gross, applied)
 
@@ -2276,6 +2286,7 @@ class ProductRepository(
         val time = stampTime()
         // Its stamp too, inside the same allowance: « Consultation seule » still closes a tournée (P1.4)
         LicenseWriteGate.allowing(db, LicenseWriteGate.Allowance.TOURNEE_CLOSE) {
+            requireTourneeUnlocked(id)
             db.tourneeDao().updateTourneeStatus(id, "fermée", java.time.Instant.now().toString())
             if (time != null) db.tourneeDao().getTourneeById(id)?.let { stamp(time, TrustStampKind.TOURNEE_CLOSE, it.uuid) }
         }
@@ -2284,6 +2295,7 @@ class ProductRepository(
 
     suspend fun reopenTournee(id: Int): Map<String, Any> {
         db.withTransaction {
+            requireTourneeUnlocked(id)
             val rep = db.tourneeDao().getTourneeById(id)?.rep_id
             requireNoOtherOpenTournee(OpenTourneeScope.withTourneeOf(pilot(), rep), except = id)
             db.tourneeDao().updateTourneeStatus(id, "ouverte", null)
@@ -2296,7 +2308,7 @@ class ProductRepository(
         secteurs: List<TourneeSecteur> = emptyList()
     ): Map<String, Any> {
         db.withTransaction {
-            db.tourneeDao().getTourneeById(id)?.let { requireUnlocked(it.created_by) }
+            requireTourneeUnlocked(id)
             db.tourneeDao().updateTourneeFields(id, nom, wilayaName, communeName, note)
             replaceTourneeSecteurs(id, secteurs)
         }
@@ -2330,7 +2342,7 @@ class ProductRepository(
      */
     suspend fun deleteTournee(id: Int): Map<String, Any> {
         val linked = db.withTransaction {
-            db.tourneeDao().getTourneeById(id)?.let { requireUnlocked(it.created_by) }
+            requireTourneeUnlocked(id)
             val linkedVentes = db.venteDao().getVentesForTournee(id)
             if (linkedVentes.isNotEmpty()) return@withTransaction true
             // No foreign key cascades: nothing else would ever reach these rows again
@@ -2369,7 +2381,10 @@ class ProductRepository(
      * towards its total, which is why nothing else needs reversing here.
      */
     suspend fun removeClientFromTournee(tourneeId: Int, clientId: Int): Map<String, Any> {
-        db.tourneeClientDao().remove(tourneeId, clientId)
+        db.withTransaction {
+            requireTourneeUnlocked(tourneeId)
+            db.tourneeClientDao().remove(tourneeId, clientId)
+        }
         return mapOf("message" to "Client retiré de la tournée")
     }
 
@@ -2382,6 +2397,7 @@ class ProductRepository(
      */
     suspend fun addClientsToTournee(tourneeId: Int, clientIds: List<Int>): Map<String, Any> {
         db.withTransaction {
+            requireTourneeUnlocked(tourneeId)
             val existing = db.tourneeClientDao().getClientIdsForTournee(tourneeId).toSet()
             val toAdd = clientIds.distinct().filter { it !in existing }
             val startIndex = existing.size
@@ -2397,14 +2413,18 @@ class ProductRepository(
     }
 
     suspend fun setCurrentTourneeClient(tourneeId: Int, clientId: Int): Map<String, Any> {
-        db.tourneeClientDao().clearCurrent(tourneeId)
-        db.tourneeClientDao().updateStatus(tourneeId, clientId, "en_cours", null)
+        db.withTransaction {
+            requireTourneeUnlocked(tourneeId)
+            db.tourneeClientDao().clearCurrent(tourneeId)
+            db.tourneeClientDao().updateStatus(tourneeId, clientId, "en_cours", null)
+        }
         return mapOf("message" to "Client courant défini")
     }
 
     suspend fun markTourneeClientVisited(tourneeId: Int, clientId: Int): Map<String, Any> {
         val time = stampTime()
         db.withTransaction {
+            requireTourneeUnlocked(tourneeId)
             db.tourneeClientDao().updateStatus(
                 tourneeId, clientId, "visite", java.time.Instant.now().toString()
             )

@@ -11,5 +11,7 @@
     <string name="pilot_debug_in_force">المعمول به: %1$s · %2$s</string>
     <!-- A document this phone may not change (DocumentLock, P1.6): said where « Modifier » and « Supprimer » would be -->
     <string name="pilot_locked_other_author">سُجّل من حساب آخر: وحده صاحبه يمكنه تعديله أو حذفه.</string>
+    <string name="pilot_locked_tournee_other_author">جولة من حساب آخر: وحده صاحبها يمكنه البيع فيها أو تعديلها أو إغلاقها.</string>
+    <string name="pilot_locked_tournee_business">جولة المؤسسة: وحده المسيّر يمكنه البيع فيها أو تعديلها أو إغلاقها.</string>
     <string name="pilot_locked_business">وثيقة المؤسسة: وحده المسيّر يمكنه تعديلها أو حذفها.</string>
 </resources>

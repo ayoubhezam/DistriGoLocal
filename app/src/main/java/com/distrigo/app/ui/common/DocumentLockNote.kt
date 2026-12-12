@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.distrigo.app.data.pilot.LockReason
+import com.distrigo.app.data.pilot.LockedDocument
 import com.distrigo.app.ui.designsystem.DsColors
 import com.distrigo.app.ui.designsystem.DsSpacing
 import com.distrigo.app.ui.designsystem.DsTextSize
@@ -27,15 +28,15 @@ import com.distrigo.app.ui.designsystem.DsTextSize
 fun rememberDocumentLock(key: Any?, lookup: suspend () -> LockReason?): LockReason? =
     produceState<LockReason?>(null, key) { value = if (key == null) null else lookup() }.value
 
-/** Why « Modifier » and « Supprimer » are not offered, where they would be. */
+/** Why « Modifier » and « Supprimer » are not offered, where they would be; [kind] TOURNEE for a tournée's own note. */
 @Composable
-fun DocumentLockNote(reason: LockReason, modifier: Modifier = Modifier) {
+fun DocumentLockNote(reason: LockReason, modifier: Modifier = Modifier, kind: LockedDocument? = null) {
     Row(
         modifier = modifier.padding(vertical = DsSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm),
     ) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = DsColors.TextSecondary, modifier = Modifier.size(18.dp))
-        Text(stringResource(reason.note), fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary)
+        Text(stringResource(reason.noteFor(kind)), fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary)
     }
 }

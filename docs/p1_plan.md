@@ -200,12 +200,19 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
     `updateClientPayment`, `deleteClientPayment`, `updateTournee` and `deleteTournee`, inside their transactions, with
     the note as the message. `RetourClientRepository.deleteRetour` refuses the same way (a return is never edited).
     `ClientPaymentDao.getPaymentById` is new: a DAO query, no schema.
+  - **A tournée, all of it** (owner, 2026-12-11): `requireTourneeUnlocked` also refuses closing and reopening it,
+    adding or removing its clients, marking one « visité » or current, and a sale made in it (`createVente` with a
+    tournée). A dépôt sale stays anyone's. The note for a tournée says so: « Tournée d'un autre compte : seul son
+    auteur peut y vendre, la modifier ou la clôturer. » (`LockReason.noteFor`). The manager's forced close, with a
+    reason, is P6's (sync plan §12.7).
   - **The screens:** `ProductRepository.documentLock(kind, id)` (`LockedDocument`: vente, encaissement, tournée,
     retour) is read through each view model's `lockOf` and `rememberDocumentLock` (`ui/common/DocumentLockNote.kt`),
     for the one document shown. Where « Modifier » and « Supprimer » were, `DocumentLockNote` says why:
     - a sale's long-press, in Ventes and in a tournée;
     - a sale's detail menu;
-    - the tournée's menu (« Modifier les informations », « Supprimer la tournée »; adding a client and closing stay);
+    - the tournée's menu: no « Ajouter un client », « Modifier les informations », « Clôturer », « Rouvrir » or
+      « Supprimer la tournée »;
+    - the tournée's client strip: no « + », and tapping a client shows the note instead of its sale and visit actions;
     - an encaissement's long-press, on the client page and in the Clients section;
     - a client return's detail.
 
@@ -213,13 +220,19 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   - **Tombstones:** `Housekeeping` prunes them by age only when `PilotIdentitySource.knownRole()` is `NONE`. That
     answer is null at launch until the license is read (unless a debug build has a role set), so a rep's phone never
     prunes its outbox of deletes by mistake.
-  - **Not locked:** closing or reopening a tournée, and adding clients to it (they edit no recorded document);
-    chargements (the manager's only, P6).
+  - **Not locked:** chargements (the manager's only, P6); client returns into a rep's camion, which P1.3 lets the
+    manager record.
   - **Tests:** `DocumentLockTest` (6 unit: the role × author table, pruning, the role known only once the license is
     read). `DocumentLocksTest` (4 on the emulator): the manager is refused a rep's sale, encaissement, tournée and
     return, and nothing changes; a document without an author is the manager's, not the rep's; with no role, nothing is
     locked. `PilotWritesTest.anEditKeepsWhoRecordedTheSale` now has the author edit (P1.2's manager edit is refused
     since P1.6). 1000 unit tests; 21 pilot tests and 438 data tests on the emulator (1 failure, unrelated: see below).
+    - With the tournée, all of it: a fifth `DocumentLocksTest` (the manager is refused a sale, a visit, the current
+      client, closing, reopening and the client list of the rep's tournée; nothing changes; a dépôt sale is still
+      the manager's; the rep may do all of it). Since only the rep touches the rep's tournée,
+      `PilotWritesTest.aManagerRecordsForTheCamionsRep` has the manager make a dépôt sale (for no rep) and the rep
+      close the tournée; `OpenTourneeRuleTest.reopeningCountsWithTheTourneesRep` has the rep reopen. 1000 unit tests,
+      22 pilot tests on the emulator.
   - **Walk** (emulator, 2026-12-11, from « pilot-ready », not saved):
     - « Vendeur test » sold V-E13F-000003 on a new tournée.
     - As « Gérant »: its long-press, its detail menu and the tournée's menu show « Enregistré par un autre compte… »
@@ -227,9 +240,16 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
     - As « Aucun »: « Supprimer la vente » and « Modifier les informations » are back.
     - A sale made as « Aucun » (no author), seen as « Vendeur test »: « Document de l'entreprise : seul le gérant peut
       le modifier ou le supprimer. »
-  - **Seen on the way:** `AutoBackupRunnerTest.theFirstRunSavesAVerifiedBackupToThePickedFolder` still expects the
-    file name `DistriGo-auto-…`, from before the DISTRONIQ rename on `main` (557b263). It fails on `main` too; a
-    one-line fix there.
+    - The tournée, all of it (2026-12-12, from « pilot-ready », not saved), on the rep's « Abadla »:
+      - As « Gérant », closed: the menu offers « Statuts de visite » and the note « Tournée d'un autre compte : seul son
+        auteur peut y vendre, la modifier ou la clôturer. », no « Rouvrir »; tapping its client shows the note.
+      - As « Vendeur test »: « Rouvrir » is offered and works; tapping the client opens its sale and visit actions.
+      - As « Gérant », open: no « + » in the client strip, no « Ajouter un client » or « Clôturer », the client's tap
+        shows the note; the Dashboard's « Nouvelle vente » opens « Vente dépôt ». In Arabic: « جولة من حساب آخر:
+        وحده صاحبها يمكنه البيع فيها أو تعديلها أو إغلاقها. », right to left.
+      - As « Aucun »: « Ajouter un client », « Modifier les informations » and « Clôturer la tournée » are back.
+  - **Seen on the way:** `AutoBackupRunnerTest.theFirstRunSavesAVerifiedBackupToThePickedFolder` still expected the
+    file name `DistriGo-auto-…`, from before the DISTRONIQ rename on `main` (557b263). Fixed on `main` (2806590).
 
 ### P1.7 The Solo pass, and P1 closed
 
