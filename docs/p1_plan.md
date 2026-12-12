@@ -1,6 +1,6 @@
 # P1: app groundwork for the Business pilot — plan
 
-Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `docs/sync_plan.md` §12.7, on
+Status: **closed 2026-12-12** (P1.7). Approved by the owner 2026-12-09, with the decisions of §3. P1 of `docs/sync_plan.md` §12.7, on
 `business/s1`. Its schema (v73) is already on `main` (`3cf128f`), so P1 changes no schema.
 
 - Nothing in P1 talks to a server.
@@ -276,6 +276,48 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
 - **Tests:** all unit tests; the database and pilot androidTest packages on the emulator.
 - **Check:** the Solo walk and the upgrade walk of §2, on the emulator, in French and in Arabic. Then the benchmark
   build, to confirm the debug card is gone.
+- **As built (`business/s1`, P1.7, 2026-12-12, at `1bab54f`):** no file changed; every check passed.
+  - **Tests:** 1000 unit tests; the whole `com.distrigo.app.data` androidTest package on the emulator, 440 tests
+    (database, backup, and the 23 pilot tests).
+  - **The Solo walk**, debug build, as « Aucun », from « pilot-ready » (not saved), once in French and once in Arabic:
+    - a dépôt sale recorded, edited from 1 to 2, deleted (V-E13F-000003, then V-E13F-000005);
+    - an encaissement of 50, edited to 60, deleted;
+    - a client return on V-E13F-000001, recorded and deleted (RC-E13F-000002, then RC-E13F-000003);
+    - a tournée « Abadla » opened, Epicerie Test added, a sale in it, the client « visité », the tournée closed. No
+      location request: the permission stayed never asked;
+    - the camion loaded with 2 Lait, then 1 unloaded.
+
+    After each language, the new rows have `created_by`, `rep_id` and `user_name` null, and there is no new stamp.
+  - **The upgrade walk:**
+    - Solo 1.0.4 (versionCode 5, database v72) installed fresh and signed in with the test account. Data recorded:
+      - a product, a supplier, and a purchase received (50 Lait);
+      - a client, a dépôt sale of 4 with 100 paid, and an encaissement of 50;
+      - 10 loaded into the camion;
+      - an open tournée with a camion sale of 3;
+      - a return of 1 into the dépôt.
+
+      Then a backup, and the totals:
+      - stock 44 (camion 7, dépôt 37);
+      - the client 700 billed, 150 paid, balance 450;
+      - the supplier owed 4 000;
+      - the Dashboard 700 sold, 100 paid at the sale, 600 credit.
+
+      1.0.4 also writes `user_name` null on its sales.
+    - The pilot **release** build (1.0.4-b0, versionCode 10 000, same key) installed over it:
+      - it opens signed in, with the tournée still open, and the same totals in French and in Arabic;
+      - a backup from it, compared row by row with 1.0.4's, has every old value unchanged, the v73 columns null and
+        no stamp.
+    - The 1.0.4 backup restored on the pilot release build, after an encaissement of 10 made on it:
+      - the preview says the backup comes from an earlier version and is updated while restoring;
+      - after the restore, the encaissement is gone;
+      - compared row by row again: identical to 1.0.4's, with no pilot value.
+
+      In Arabic the restore asks to type « استعادة », which adb cannot type: the dialog was read in Arabic and the
+      restore run in French (« RESTAURER »).
+  - **The debug card:** none in Paramètres on the release build. It replaces the benchmark build: the same code
+    (`benchmark` is `initWith(release)`), and the only build that installs over 1.0.4.
+
+**P1 is closed (2026-12-12).** Next in `docs/sync_plan.md` §12.7: P2.
 
 ---
 
