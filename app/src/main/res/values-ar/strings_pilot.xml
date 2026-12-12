@@ -13,5 +13,6 @@
     <string name="pilot_locked_other_author">سُجّل من حساب آخر: وحده صاحبه يمكنه تعديله أو حذفه.</string>
     <string name="pilot_locked_tournee_other_author">جولة من حساب آخر: وحده صاحبها يمكنه البيع فيها أو تعديلها أو إغلاقها.</string>
     <string name="pilot_locked_tournee_business">جولة المؤسسة: وحده المسيّر يمكنه البيع فيها أو تعديلها أو إغلاقها.</string>
+    <string name="pilot_locked_camion_return">شاحنة حساب آخر: وحده مندوبها التجاري يمكنه الإرجاع إليها. يبقى الإرجاع إلى المستودع ممكنًا.</string>
     <string name="pilot_locked_business">وثيقة المؤسسة: وحده المسيّر يمكنه تعديلها أو حذفها.</string>
 </resources>

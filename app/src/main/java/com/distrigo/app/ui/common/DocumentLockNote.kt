@@ -1,5 +1,6 @@
 package com.distrigo.app.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -30,13 +31,18 @@ fun rememberDocumentLock(key: Any?, lookup: suspend () -> LockReason?): LockReas
 
 /** Why « Modifier » and « Supprimer » are not offered, where they would be; [kind] TOURNEE for a tournée's own note. */
 @Composable
-fun DocumentLockNote(reason: LockReason, modifier: Modifier = Modifier, kind: LockedDocument? = null) {
+fun DocumentLockNote(reason: LockReason, modifier: Modifier = Modifier, kind: LockedDocument? = null) =
+    DocumentLockNote(reason.noteFor(kind), modifier)
+
+/** Why something is not offered here, with the lock. */
+@Composable
+fun DocumentLockNote(@StringRes note: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.padding(vertical = DsSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm),
     ) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = DsColors.TextSecondary, modifier = Modifier.size(18.dp))
-        Text(stringResource(reason.noteFor(kind)), fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary)
+        Text(stringResource(note), fontSize = DsTextSize.bodySmall, color = DsColors.TextSecondary)
     }
 }

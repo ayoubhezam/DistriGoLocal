@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.distrigo.app.R
 import com.distrigo.app.core.text.UserFacingException
 import com.distrigo.app.data.local.database.AppDatabase
 import com.distrigo.app.data.local.database.withChangeTracking
@@ -149,6 +150,37 @@ class DocumentLocksTest {
         products.reopenTournee(tournee)
         products.removeClientFromTournee(tournee, client)
         assertEquals(0L, count("tournee_clients"))
+    }
+
+    /** A rep's camion takes the rep's returns only; the manager returns into the dépôt (rule 1). */
+    @Test
+    fun theManagerReturnsARepsSaleIntoTheDepotNotTheRepsCamion() = runBlocking {
+        identity = rep
+        products.createTournee("Est", null, null, null)
+        products.createVente(client, lastId("tournees"), "camion", listOf(line(2.0)), null, 0.0)
+        val vente = lastId("ventes")
+        val item = sql.query("SELECT id FROM vente_items WHERE vente_id = $vente").use { it.moveToFirst(); it.getInt(0) }
+        suspend fun back(where: String) =
+            retours.createRetour(client, vente, where, "2026-12-12", "Client insatisfait", null, listOf(mapOf("vente_item_id" to item, "quantity" to 1.0)))
+        val before = snapshot()
+
+        identity = manager
+        assertTrue(retours.camionReturnLocked(vente))
+        val error = runCatching { back("camion") }.exceptionOrNull()
+        assertTrue("expected a refusal, got $error", error is UserFacingException)
+        assertEquals(R.string.pilot_locked_camion_return, ((error as UserFacingException).text as com.distrigo.app.core.text.UiText.Res).id)
+        assertEquals(before, snapshot())
+
+        // Into the dépôt: the manager's, for no rep
+        assertNull(back("depot")["error"])
+        assertEquals(manager.userId, text("SELECT created_by FROM retour_client ORDER BY id DESC LIMIT 1"))
+        assertNull(text("SELECT rep_id FROM retour_client ORDER BY id DESC LIMIT 1"))
+
+        // Into the camion: the rep's
+        identity = rep
+        assertEquals(false, retours.camionReturnLocked(vente))
+        assertNull(back("camion")["error"])
+        assertEquals(rep.userId, text("SELECT rep_id FROM retour_client ORDER BY id DESC LIMIT 1"))
     }
 
     @Test

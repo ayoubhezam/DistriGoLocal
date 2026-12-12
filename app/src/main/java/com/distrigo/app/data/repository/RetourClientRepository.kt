@@ -18,6 +18,8 @@ import com.distrigo.app.data.model.Remise
 import com.distrigo.app.data.pilot.Authorship
 import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.data.pilot.DocumentLock
+import com.distrigo.app.data.pilot.OpenTourneeScope
+import com.distrigo.app.data.local.entity.TourneeEntity
 import com.distrigo.app.data.pilot.PilotRole
 import com.distrigo.app.data.pilot.TrustStampKind
 import com.distrigo.app.data.pilot.TrustStamper
@@ -125,6 +127,30 @@ class RetourClientRepository(
      * "camion", the sale's source unless the user changed it — and a line returned as a perte goes out of it again.
      * The whole write goes through the dépôt guard, as every write that moves stock does.
      */
+    /**
+     * The tournée whose camion a return from a sale on [tourneeId] goes back into: that tournée when it names a rep;
+     * otherwise the open tournée this phone counts as its own (with no role the one open, as before the pilot; a
+     * manager's own or one with no rep, never another rep's). A rep's phone returns into the rep's own camion whatever
+     * this gives (Authorship).
+     */
+    private suspend fun camionOf(tourneeId: Int?, identity: PilotIdentity): TourneeEntity? =
+        tourneeId?.let { db.tourneeDao().getTourneeById(it) }?.takeIf { it.rep_id != null }
+            ?: OpenTourneeScope.mine(identity).let { scope ->
+                if (scope.all) db.tourneeDao().getOpenTournee()
+                else db.tourneeDao().getOpenTourneeOf(scope.repId, scope.unassigned)
+            }
+
+    /** Whether [identity] may not return goods into [camion]: a manager, into another account's (rule 1, P1.6). */
+    private fun camionLocked(identity: PilotIdentity, camion: TourneeEntity?): Boolean =
+        identity.role == PilotRole.MANAGER && camion != null && DocumentLock.reason(identity, camion.created_by) != null
+
+    /** Whether the goods of [venteId] may not come back into the camion on this phone: the form offers the dépôt only. */
+    suspend fun camionReturnLocked(venteId: Int): Boolean {
+        val identity = pilot()
+        val vente = db.venteDao().getVenteById(venteId) ?: return false
+        return camionLocked(identity, camionOf(vente.tournee_id, identity))
+    }
+
     suspend fun createRetour(
         clientId   : Int,
         venteId    : Int,
@@ -151,13 +177,13 @@ class RetourClientRepository(
             if (vente == null || vente.client_id != clientId) refuse(R.string.error_vente_not_found, venteId)
             val now = java.time.Instant.now().toString()
             // Into the camion it counts for the camion's rep: on a rep's phone the rep; else the rep of the tournée the
-            // sale was made on, or, for a sale on none, the open tournée's (several may be open in the pilot, P1.3)
+            // sale was made on, or, for a sale on none, of this phone's own open tournée (P1.3)
+            val identity = pilot()
+            val camion = if (emplacement == "camion") camionOf(vente.tournee_id, identity) else null
+            // A rep's camion takes returns from its rep only; the dépôt takes anyone's (rule 1, P1.6)
+            if (camionLocked(identity, camion)) refuse(R.string.pilot_locked_camion_return)
             val who = Authorship.of(
-                pilot(), forCamion = emplacement == "camion",
-                camionRep = if (emplacement != "camion") null
-                    else vente.tournee_id?.let { db.tourneeDao().getTourneeById(it)?.rep_id }
-                        ?: db.tourneeDao().getOpenTournee()?.rep_id,
-                userName = userName,
+                identity, forCamion = emplacement == "camion", camionRep = camion?.rep_id, userName = userName,
             )
 
             // Each line with its own motif — what decides its stock effect and its linked perte — or,

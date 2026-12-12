@@ -205,6 +205,13 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
     tournée). A dépôt sale stays anyone's. The note for a tournée says so: « Tournée d'un autre compte : seul son
     auteur peut y vendre, la modifier ou la clôturer. » (`LockReason.noteFor`). The manager's forced close, with a
     reason, is P6's (sync plan §12.7).
+  - **A rep's camion takes the rep's returns only** (owner, 2026-12-12): `RetourClientRepository.createRetour` refuses
+    the manager a client return into the camion when the camion is another account's tournée (« Camion d'un autre
+    compte : seul son vendeur peut y faire un retour. Le retour au dépôt reste possible. »). Into the dépôt it stays
+    the manager's. The camion is the sale's tournée; for a sale made on none, the manager's own open tournée (or one
+    with no rep), no longer whichever tournée is open first, which would have been a rep's and refused for no visible
+    reason. With no role, nothing changes. In the return form, once the sale is picked (`camionReturnLocked`),
+    « Camion » is greyed, « Dépôt » is picked, and the note replaces the hint.
   - **The screens:** `ProductRepository.documentLock(kind, id)` (`LockedDocument`: vente, encaissement, tournée,
     retour) is read through each view model's `lockOf` and `rememberDocumentLock` (`ui/common/DocumentLockNote.kt`),
     for the one document shown. Where « Modifier » and « Supprimer » were, `DocumentLockNote` says why:
@@ -220,8 +227,7 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
   - **Tombstones:** `Housekeeping` prunes them by age only when `PilotIdentitySource.knownRole()` is `NONE`. That
     answer is null at launch until the license is read (unless a debug build has a role set), so a rep's phone never
     prunes its outbox of deletes by mistake.
-  - **Not locked:** chargements (the manager's only, P6); client returns into a rep's camion, which P1.3 lets the
-    manager record.
+  - **Not locked:** chargements (the manager's only, P6).
   - **Tests:** `DocumentLockTest` (6 unit: the role × author table, pruning, the role known only once the license is
     read). `DocumentLocksTest` (4 on the emulator): the manager is refused a rep's sale, encaissement, tournée and
     return, and nothing changes; a document without an author is the manager's, not the rep's; with no role, nothing is
@@ -233,6 +239,11 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
       `PilotWritesTest.aManagerRecordsForTheCamionsRep` has the manager make a dépôt sale (for no rep) and the rep
       close the tournée; `OpenTourneeRuleTest.reopeningCountsWithTheTourneesRep` has the rep reopen. 1000 unit tests,
       22 pilot tests on the emulator.
+    - With camion returns: a sixth `DocumentLocksTest` (the manager is refused the rep's camion and nothing changes,
+      returns into the dépôt for no rep; the rep returns into the camion). `OpenTourneeRuleTest`'s return test: the rep
+      makes the return into the rep's camion, the manager is refused, and a sale on no tournée goes back into the
+      manager's own camion, not the rep's opened first. `PilotWritesTest.aManagersDocumentsCountForNoRep` (was
+      `aManagerRecordsForTheCamionsRep`): the manager records for no rep.
   - **Walk** (emulator, 2026-12-11, from « pilot-ready », not saved):
     - « Vendeur test » sold V-E13F-000003 on a new tournée.
     - As « Gérant »: its long-press, its detail menu and the tournée's menu show « Enregistré par un autre compte… »
@@ -248,6 +259,13 @@ Status: **approved by the owner 2026-12-09, with the decisions of §3.** P1 of `
         shows the note; the Dashboard's « Nouvelle vente » opens « Vente dépôt ». In Arabic: « جولة من حساب آخر:
         وحده صاحبها يمكنه البيع فيها أو تعديلها أو إغلاقها. », right to left.
       - As « Aucun »: « Ajouter un client », « Modifier les informations » and « Clôturer la tournée » are back.
+    - Camion returns (2026-12-12, from « pilot-ready », not saved), a client return of the rep's V-E13F-000001 (a
+      camion sale on « Abadla »):
+      - As « Gérant »: the summary starts on « Dépôt », « Camion » is greyed and does nothing, and the note replaces
+        the hint. Confirmed: RC-E13F-000002, into the dépôt, by the manager, for no rep. In Arabic: « شاحنة حساب
+        آخر: وحده مندوبها التجاري يمكنه الإرجاع إليها. يبقى الإرجاع إلى المستودع ممكنًا. », right to left.
+      - As « Vendeur test »: « Camion » is picked (where the sale left from), both are offered, the usual hint.
+    - 1000 unit tests; 23 pilot tests on the emulator.
   - **Seen on the way:** `AutoBackupRunnerTest.theFirstRunSavesAVerifiedBackupToThePickedFolder` still expected the
     file name `DistriGo-auto-…`, from before the DISTRONIQ rename on `main` (557b263). Fixed on `main` (2806590).
 

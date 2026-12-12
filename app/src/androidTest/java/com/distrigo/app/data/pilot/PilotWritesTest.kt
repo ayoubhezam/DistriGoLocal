@@ -83,9 +83,12 @@ class PilotWritesTest {
         assertEquals("Vendeur test", text("SELECT user_name FROM stock_movements WHERE source_type = 'retour_client' AND source_id = ${written.getValue("retour_client")}"))
     }
 
-    /** The manager records for the camion's rep when the document names one, and for nobody otherwise. */
+    /**
+     * The manager's documents count for no rep: since P1.6 only a rep records into the rep's camion (a sale in the rep's
+     * tournée, a return into it). A tournée is its opener's.
+     */
     @Test
-    fun aManagerRecordsForTheCamionsRep() = runBlocking {
+    fun aManagersDocumentsCountForNoRep() = runBlocking {
         identity = rep
         products.createTournee("Tournée Est", null, null, null)
         val tournee = lastId("tournees")
@@ -103,7 +106,8 @@ class PilotWritesTest {
         assertEquals(Who(me, null), who("chargements", lastId("chargements")))
         assertEquals(Who(me, null), who("ventes", lastId("ventes", "created_by IS NOT NULL")))
         assertEquals(Who(me, null), who("client_payments", lastId("client_payments")))
-        assertEquals(Who(me, PilotIdentity.TEST_REP_ID), who("retour_client", lastId("retour_client")))
+        // A sale on no tournée goes back into the manager's own camion (none open here), not the rep's open one
+        assertEquals(Who(me, null), who("retour_client", lastId("retour_client")))
         // A manager's tournée is the manager's: whoever opens it drives it (the rep closes the rep's own, P1.6)
         identity = rep
         products.closeTournee(tournee)

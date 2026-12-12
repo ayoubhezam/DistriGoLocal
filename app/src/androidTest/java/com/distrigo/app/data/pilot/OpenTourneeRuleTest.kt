@@ -9,6 +9,7 @@ import com.distrigo.app.data.local.database.AppDatabase
 import com.distrigo.app.data.local.database.withChangeTracking
 import com.distrigo.app.data.repository.ProductRepository
 import com.distrigo.app.data.repository.RetourClientRepository
+import com.distrigo.app.data.repository.recordedSale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -120,13 +121,15 @@ class OpenTourneeRuleTest {
         assertEquals(2L, openCount())
     }
 
-    /** With several open, a manager's return into the camion counts for the rep whose tournée made the sale. */
+    /**
+     * With several open, a return into the camion counts for the rep whose tournée made the sale, and only that rep
+     * makes it (P1.6); a sale on no tournée goes back into this phone's own camion.
+     */
     @Test
     fun aManagersReturnCountsForTheSalesTourneeRep() = runBlocking {
         val product = (products.addProduct(mapOf("name" to "Lait Candia 1L", "selling_price" to 110.0, "purchase_price" to 95.0, "stock" to 50.0))["id"] as Number).toInt()
         val client = (products.addClient(mapOf("name" to "Épicerie El Amel"))["id"] as Number).toInt()
-        identity = manager
-        open("Ouest")
+        // The rep's opened first: the one « the open tournée » used to mean
         identity = rep2
         open("Sud")
         val tournee = lastId()
@@ -134,12 +137,24 @@ class OpenTourneeRuleTest {
         products.createVente(client, tournee, "camion", listOf(mapOf("product_id" to product, "quantity" to 2.0, "unit_price" to 110.0)), null, 0.0)
         val vente = (sql.query("SELECT MAX(id) FROM ventes").use { it.moveToFirst(); it.getInt(0) })
         val line = sql.query("SELECT id FROM vente_items WHERE vente_id = $vente").use { it.moveToFirst(); it.getInt(0) }
-
         identity = manager
+        open("Ouest")
+
+        // The rep's sale goes back into the rep's camion by the rep only (P1.6)
+        assertRefused {
+            retours.createRetour(client, vente, "camion", "2026-12-09", "Client insatisfait", null, listOf(mapOf("vente_item_id" to line, "quantity" to 1.0)))
+        }
+        identity = rep2
         assertNull(retours.createRetour(client, vente, "camion", "2026-12-09", "Client insatisfait", null,
             listOf(mapOf("vente_item_id" to line, "quantity" to 1.0)))["error"])
-
         assertEquals(rep2.userId, text("SELECT rep_id FROM retour_client ORDER BY id DESC LIMIT 1"))
+
+        // A sale on no tournée goes back into the manager's own camion, not the rep's opened first
+        val sold = db.recordedSale(client, "camion", product to 1.0)
+        identity = manager
+        assertNull(retours.createRetour(client, sold.venteId, "camion", "2026-12-09", "Client insatisfait", null,
+            listOf(sold.returning(0, 1.0)))["error"])
+        assertEquals(manager.userId, text("SELECT rep_id FROM retour_client ORDER BY id DESC LIMIT 1"))
         assertEquals(manager.userId, text("SELECT created_by FROM retour_client ORDER BY id DESC LIMIT 1"))
     }
 

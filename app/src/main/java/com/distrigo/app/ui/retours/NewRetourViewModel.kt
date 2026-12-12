@@ -117,6 +117,9 @@ abstract class NewRetourViewModel(
     /** Where the goods come back — "depot" or "camion" — when the return lets the user choose (a client's); else null. */
     var location by mutableStateOf<String?>(null)
 
+    /** The camion is another account's (a rep's, on the manager's phone): only the dépôt is offered (P1.6). */
+    var camionLocked by mutableStateOf(false); protected set
+
     private val _eligible = MutableStateFlow<List<ReturnableProduct>?>(null)
 
     /** Everything that can come back, before the search and the selection; null while it loads. */
@@ -248,6 +251,13 @@ class NewRetourClientViewModel @Inject constructor(
         sale = picked
         saleLabel = numberLabel(picked.numero, picked.id)
         location = if (picked.source == "camion") "camion" else "depot"
+        camionLocked = false
+        viewModelScope.launch {
+            val locked = repository.camionReturnLocked(picked.id)
+            if (sale?.id != picked.id) return@launch
+            camionLocked = locked
+            if (locked) location = "depot"
+        }
         search = ""
         clearCart()
         reload()

@@ -466,7 +466,7 @@ fun NewRetourSummaryScreen(viewModel: NewRetourViewModel, onBack: () -> Unit, on
         ) {
             item { InventoryDateField(date = viewModel.date, enabled = confirmed == null, onDateChange = { viewModel.date = it }) }
             viewModel.location?.let { where ->
-                item { RetourLocationField(location = where, enabled = confirmed == null, onChange = { viewModel.location = it }) }
+                item { RetourLocationField(location = where, enabled = confirmed == null, camionLocked = viewModel.camionLocked, onChange = { viewModel.location = it }) }
             }
             item {
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm)) {
@@ -522,7 +522,7 @@ fun NewRetourSummaryScreen(viewModel: NewRetourViewModel, onBack: () -> Unit, on
  * user may pick the other, as when goods sold from the truck are brought back to the warehouse.
  */
 @Composable
-private fun RetourLocationField(location: String, enabled: Boolean, onChange: (String) -> Unit) {
+private fun RetourLocationField(location: String, enabled: Boolean, camionLocked: Boolean, onChange: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(DsShapes.medium).background(DsColors.Surface).border(1.dp, DsColors.Border, DsShapes.medium).padding(DsSpacing.md),
         verticalArrangement = Arrangement.spacedBy(DsSpacing.sm)
@@ -531,6 +531,8 @@ private fun RetourLocationField(location: String, enabled: Boolean, onChange: (S
         Row(horizontalArrangement = Arrangement.spacedBy(DsSpacing.sm)) {
             listOf("depot" to R.string.common_source_depot, "camion" to R.string.common_source_truck).forEach { (value, label) ->
                 val selected = value == location
+                // Another account's camion: seen, not picked (P1.6)
+                val offered = !(camionLocked && value == "camion")
                 Box(
                     Modifier
                         .weight(1f)
@@ -538,18 +540,23 @@ private fun RetourLocationField(location: String, enabled: Boolean, onChange: (S
                         .clip(DsShapes.medium)
                         .background(if (selected) DsColors.PrimaryLight else DsColors.Surface)
                         .border(1.dp, if (selected) DsColors.Primary else DsColors.Border, DsShapes.medium)
-                        .clickable(enabled = enabled && !selected, role = Role.RadioButton) { onChange(value) },
+                        .clickable(enabled = enabled && !selected && offered, role = Role.RadioButton) { onChange(value) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         stringResource(label), fontSize = DsTextSize.body,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) DsColors.Primary else DsColors.TextPrimary
+                        color = when {
+                            selected -> DsColors.Primary
+                            offered -> DsColors.TextPrimary
+                            else -> DsColors.TextTertiary
+                        }
                     )
                 }
             }
         }
-        Text(stringResource(R.string.retours_location_hint), fontSize = DsTextSize.caption, color = DsColors.TextTertiary)
+        if (camionLocked) com.distrigo.app.ui.common.DocumentLockNote(R.string.pilot_locked_camion_return)
+        else Text(stringResource(R.string.retours_location_hint), fontSize = DsTextSize.caption, color = DsColors.TextTertiary)
     }
 }
 
