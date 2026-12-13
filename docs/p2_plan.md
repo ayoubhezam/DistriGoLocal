@@ -164,6 +164,37 @@ Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P
   - a manager's own vente has `rep_id` null: no rep reads it;
   - the cost-column test of P2.2 covers these tables too.
 - **You check:** as rep A in staging Studio, `ventes` lists only rep A's bons.
+- **As built (2026-12-13):**
+  - `supabase/pilot/migrations/20261213160000_pilot_documents.sql`: the 13 tables, made as P2.2's (keyed by
+    `(business_id, id)`, Room's column names, references by uuid inside the business). Every table has `created_by`;
+    every one but two has `rep_id`:
+    - `clients` is the whole business's (PD3): every member reads it;
+    - `chargement_sessions` is the day's, for every camion: a rep reads a session that holds a chargement of their
+      camion (its date and note, nothing of another rep's chargement).
+  - **One check per row:** `private.sees_rep_row(business, rep)`, one lookup in `memberships`: an active owner or
+    manager reads every row, an active rep only the rows whose `rep_id` is them. A row with no `rep_id` (the manager's
+    own vente, a payment taken at the dépôt) is no rep's.
+  - **Whose a row is comes from the server, never the phone.** Triggers copy it on every write, whatever was sent:
+    - a line takes its document's `rep_id` and `created_by` (vente, return, tournée and chargement lines);
+    - a stamp takes its subject's, the subject's table following from its kind. A stamp whose subject the server
+      does not hold is refused: it travels with its subject;
+    - a chargement takes its camion's rep. `camion_id` is new (P2.2's `stock_locations`); it never names the dépôt.
+      A chargement with no camion, from before the pilot, is no rep's.
+
+    So the one-check policy can never show a rep a line of a document they cannot read, whatever P2.4 sends.
+  - **Once recorded, never changed:** a document's rep and author, a chargement's camion, a stamp's kind and subject,
+    a camion's rep, a client's author. Q9's edits and every delete keep them.
+  - **Not on the server:** `purchase_price_snapshot` and `cost_estimated` (costs); `reste` and `balance` (derived,
+    P2.6). The stamps hold P1.4's and P1.5's fields; their server time comes with P2.6.
+  - **Not enforced on the server**, because it never refuses what happened: one open tournée per rep (P1.3 holds it
+    on the phone, P6 shows it), and a client once per tournée (a client removed and added again arrives as a delete
+    and an insert, in either order).
+  - `supabase/tests/pilot/cost_columns.sql`: the cost-column check, now shared by the P2.2 and P2.3 tests.
+  - **Results:** 60 pilot checks (16 new) and main's 129 pass. Four deliberate breaks were each caught:
+    - sale lines readable by any member: rep A read 3 lines, not their 1;
+    - the line trigger removed: rep A read 0 of their 1 line;
+    - sessions readable by any member: rep A read 2, not 1;
+    - reps reading every rep's rows: rep A read 3 tournées, not 1.
 
 ### P2.4 The upload functions
 
