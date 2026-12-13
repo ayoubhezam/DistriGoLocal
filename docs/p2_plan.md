@@ -1,7 +1,7 @@
 # P2: the server for the Business pilot — plan
 
-Status: **draft, waiting for the owner's review** (2026-12-12). P2 of `docs/sync_plan.md` §12.7, on `business/s1`.
-No code until the owner approves this plan and answers §5.
+Status: **approved 2026-12-13** (owner), with the answers of §5. P2 of `docs/sync_plan.md` §12.7, on `business/s1`.
+Q9, the owner's own question, is open: a recommendation waits for the decision (§5).
 
 - P2 is server only: tables, access rules, upload functions, the client-debt function and the time check. **No app
   change, no Room change.** The app starts calling the server in P4 (upload) and P5 (download).
@@ -45,7 +45,7 @@ No code until the owner approves this plan and answers §5.
     - `tools/staging.sh`: every staging command goes through it. It refuses to run if the target is the live
       project.
   - Changed:
-    - `.gitignore`: `supabase/.staging.env`;
+    - `supabase/.gitignore`: `.staging.env`;
     - `tools/branch_guard.sh`: fails if the business worktree is linked to the live project.
   - `supabase/migrations/` (main's) is not touched (§5, Q2).
 - **Tests (SQL, local):**
@@ -70,7 +70,8 @@ No code until the owner approves this plan and answers §5.
   - **Catalogue:** `products`, `categories`, `sous_categories`, `marques`, `product_barcodes`,
     `product_images`. `products` has **no** `purchase_price`, `supplier_id` or `supplier_name` column.
   - **Places:** `secteurs`, `quartiers`.
-  - **Settings:** `business_settings_shared`, one row per business. It holds only what a rep's phone needs (§5, Q3).
+  - **Settings:** `business_settings_shared`, one row per business. It holds only what a rep's phone needs to sell and
+    to print a correct bon, checked against the printing code (§5, Q3).
   - **Camions:** `stock_locations`, one camion per rep (D3).
   - **Rules (RLS):**
     - members of the business read;
@@ -144,7 +145,7 @@ No code until the owner approves this plan and answers §5.
     - A rep sends only the 5 rep kinds. A chargement or a catalogue row from a rep is refused (`not_allowed`).
     - A rep's client edit touches only phone, address, GPS, photo and note (`docs/sync_plan.md` §5).
     - A sent document is locked (PD5): a second, different version of a rep's document is a `conflict`, never an
-      update.
+      update. The manager's own documents wait for Q9.
   - **Flags, not refusals** (§12.2 and Q5):
     - a rep's line price differs from the product's price;
     - a rep gave a remise;
@@ -274,6 +275,42 @@ No code until the owner approves this plan and answers §5.
 - **Secrets.** Staging's keys and database password never pass through me: you paste them into
   `supabase/.staging.env`, and the scripts read them without printing them.
 
+### 2.1 Creating staging (owner)
+
+A separate free organization (Q1), so staging costs nothing and its limits never touch live's Pro organization.
+
+1. In the Supabase dashboard, the organization menu (top left) › **New organization**:
+   - Name: `DISTRONIQ staging`;
+   - Type: Personal;
+   - Plan: **Free**.
+2. In that organization, **New project**:
+   - Name: `distroniq-staging`;
+   - Database password: **Generate a password**, and copy it before leaving the page;
+   - Region: **West EU (Ireland)**, live's region (`eu-west-1`);
+   - Postgres version: the default, as live (17);
+   - if the form offers « Enable automatic RLS », tick it: live was created with it (migration
+     `20261010233000_revoke_rls_auto_enable.sql`).
+3. When the project is ready, three values:
+   - **Project ID:** Project Settings › General › Project ID (20 lowercase letters);
+   - **Pooler host:** the **Connect** button (top) › Connection string › Method « Session pooler »: the host between
+     `@` and `:5432`, for example `aws-0-eu-west-1.pooler.supabase.com`;
+   - **Database password:** from step 2 (Project Settings › Database › Reset database password if it was lost).
+4. Create `C:/dev/DistriGoBusiness/supabase/.staging.env` in Notepad, with no quotes and no spaces around `=`:
+
+   ```
+   STAGING_PROJECT_REF=<Project ID>
+   STAGING_DB_HOST=<pooler host>
+   STAGING_DB_PASSWORD=<database password>
+   ```
+
+5. Say « staging ready »: I run `tools/staging.sh check`, which prints the project ID and the server's version, never
+   the password.
+
+Nothing else is pasted. The API keys are read in P2.7 by your Supabase CLI login, which covers every organization of
+your account, and piped straight into the smoke script, as `supabase/tests/smoke/live.mjs` does on live today. No
+Auth setting changes for P2: P2.7 creates its test users with the service key. A free project pauses after a week
+without use; « Restore » in its dashboard wakes it, nothing is lost.
+
 ---
 
 ## 3. Robustness rules
@@ -372,23 +409,67 @@ server never sends a sentence.
 - **`memberships.role` is a live table** that Solo uses. The change only widens its check: nothing Solo has stored can
   fail it.
 
-## 5. Open questions for you
+## 5. Decisions (owner, 2026-12-13)
 
-1. **Staging:** a second Supabase project, which you create (recommended)? Or a local Supabase in Docker? Docker
-   isn't installed, and with the emulator running it would leave this PC short of memory. Inside your Pro
-   organization a second project adds its own compute cost; in a separate free organization it costs nothing but
-   pauses after a week without use.
-2. **Drafts:** keep the pilot migrations committed on `business/s1` in `supabase/pilot/migrations/`, and move them to
-   main only when you approve going live (recommended)? `docs/branching.md` §4 asks for drafts to move to main once
-   they hold. With P2, that would put them one Solo `db push` away from live.
-3. **Settings on a rep's phone:** business name, logo, and the receipt header and footer; the D6/PD4 switches; the
-   strict-stock rule (camion only). Nothing else (not the cost method, the commission or the remise maximum). Is
-   that right?
-4. **Limits:** the numbers of §3.3 and §3.4, to start with, then tune after the first week?
-5. **A rep's line price that differs from the product's price, or a remise:** flag and accept (recommended, « never
-   refuse a sale that happened »), or refuse?
-6. **The same document sent again with different content:** keep the server's copy and show you both (recommended)?
-7. **`agent`:** add `rep` beside it and leave `agent` unused (recommended)? Or rename it? Renaming touches rows Solo
-   has stored.
-8. **Going live:** only after P2.7, at a moment you choose, probably at the start of P4 when the first real phone
-   uploads? It would be one step: the drafts move to main, then `db push` and the function deploy.
+| | Question | Decision |
+|---|---|---|
+| **Q1** | Where staging runs | A separate Supabase project, « distroniq-staging », in a **separate free organization** that you create (§2.1). Not Docker. |
+| **Q2** | Where the drafts live | Committed on `business/s1` in `supabase/pilot/migrations/`, until you approve going live. They stay out of main's `supabase/migrations/` until then. |
+| **Q3** | Settings on a rep's phone | Yes, plus whatever a rep's phone needs to print a correct bon, checked against the printing code (below). |
+| **Q4** | Limits | The numbers of §3.3 and §3.4, to start with; tuned after the pilot's first week. |
+| **Q5** | A rep's line price that differs from the product's, or a remise | Flagged and accepted, never refused. |
+| **Q6** | The same document sent again with different content | The server keeps its copy (`conflict`) and you are shown both. |
+| **Q7** | `agent` | `rep` is added beside it; `agent` stays allowed and unused. |
+| **Q8** | Going live | After P2.7, at the start of P4, on your word: the drafts move to main, then `db push` and the function deploy. |
+
+### Q3: what `business_settings_shared` holds
+
+Read from the printing code: `ThermalLayout` (the thermal bon), `ReceiptPdfGenerator` (the PDF), `ReceiptData`,
+`BusinessSettingsEntity`, `DocumentNumber.kt`.
+
+- **The header of every bon:**
+  - `business_name` (« DISTRONIQ » when blank, as today), `business_phone`;
+  - `logo_ref`, the `img:<sha256>` reference. The logo file itself goes up with the photos, to Storage, in P4.
+- **How amounts print:** `money_format` (spaces, commas or dots).
+- **Selling rules:** `allow_negative_stock` (the strict rule, checked on the camion only on a rep's phone); the PD4
+  switches (create clients yes, credit yes, change a price no, remise no), stored with PD4's values. Room has no
+  column for them yet: if you want to change them from your phone during the pilot, that is a schema version on main
+  first.
+- **What a bon also prints, from other tables:** the client's name, type and secteur (P2.3's `clients`, P2.2's
+  `secteurs`), the products' names and units (P2.2), the document's own lines, remise, payment and note.
+- **Numbering needs no setting.** Each phone numbers its own bons with its four device characters
+  (`V-6DED-000124`, `DocumentNumbers.kt`), so a rep's numbers never meet the manager's or another rep's. The server
+  only flags a duplicate `numero` (P2.4). A rep code in the number waits (§12.8, S3).
+- **Not in the app today, so nothing to send:**
+  - **timbre:** not built; it is in the backlog after the remise (`docs/remise_plan.md`);
+  - **tax display (TVA):** no bon shows a tax;
+  - **a receipt header or footer text:** the footer is fixed (« Merci pour votre confiance ! »), and there is no RC,
+    NIF or address setting.
+
+  When one of them is built on main, its setting joins this row in the same change, so a rep's bon prints it too.
+- **Left out on purpose:** `cost_method` (costs never leave your phone), `remise_max_pct` (reps give no remise).
+
+### Q9, open: after upload, may the manager still edit his own dépôt documents?
+
+Your question of 2026-12-13. **Recommendation, waiting for your decision:**
+
+- **Yes.** Your own ventes, encaissements and client returns stay editable and deletable after upload, as in Solo
+  today. Each edit is sent as a new version that replaces the server's copy; a delete is sent as `deleted_at`.
+- **A rep's sent documents stay locked** (PD5): you correct them with a return and a new bon, as the rep would.
+- **Why:**
+  - The lock protects you: a rep's sent bon is your evidence of what was sold and cashed. Your own documents are the
+    books themselves. Locking them would take away what Solo lets you do today, and protect no one.
+  - Nothing can conflict. Only your phone writes your documents (rule 1), so the version check of `docs/sync_plan.md`
+    §6.5 always passes.
+  - On the server, your documents feed the client debt that reps see (PD2). A sent edit keeps that figure right.
+    With a lock, a typo would need a return and a new bon, and the debt would show both until then.
+- **What it costs:**
+  - P2.4: a document from an owner or manager, already on the server, whose `created_by` is the sender and whose
+    `version` is above the server's, replaces the header and the lines in one transaction (`accepted`, with a new
+    `server_seq`). The replaced copy is kept in a private history table that no app reads: it explains a debt that
+    moved. About half a day.
+  - P4: the manager's phone sends his edits and deletes (his tombstones), not only new documents.
+- **Chargements:** I would apply the same rule, since only you write them. One consequence for P5: an edit changes
+  the rep's camion stock when it reaches the rep's phone, possibly after the rep sold from that load.
+- **Either way, unchanged:** purchases, pertes, inventaire and charges never leave your phone in the pilot (§12.8),
+  so they stay editable as today.
