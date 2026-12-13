@@ -260,6 +260,85 @@ Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P
   - a price difference and a remise are flagged and accepted;
   - a document whose lines fail half-way leaves nothing behind.
 - **You check:** I paste the `ok:` lines. You read the list of answers and reasons (§3.6), the words a rep could see.
+- **As built (2026-12-13):**
+  - `supabase/pilot/migrations/20261213180000_pilot_push.sql`: `private.push_document(user, device, kind, doc)`, 13
+    kinds. The business is the device's (`public.devices`): an active device of an active member, or `not_member`.
+    The Edge Function (P2.5) calls it over its own connection, as the license functions call `private.*` today; no
+    signed-in user can run it.
+  - **The document** (P4 sends it so): `{"row": {header}, "<lines>": […], "stamps": […]}`, each row with the server's
+    column names and types. A delete is the header alone with `deleted_at`. A column the row leaves out keeps the
+    server's value. Line keys: `items` (vente, return, chargement), `clients` and `secteurs` (tournée), `barcodes`
+    and `images` (product); a chargement also carries its `session`.
+  - **The server's word:** `business_id`, `created_by`, `rep_id`, `camion_id`, `server_seq` and `updated_at` are
+    replaced, whatever was sent; a line always goes under the document it came with; a stamp only names its own
+    document (a visit, one of its tournée's clients). A line uuid that is another document's is refused, and nothing
+    is written.
+  - **A second copy, by class:**
+
+    | Class | Kinds | Same copy | Changed copy |
+    |---|---|---|---|
+    | Rep's document | a rep's vente, encaissement, return | `duplicate` | `conflict` (`locked`), delete too |
+    | Manager's own document (Q9) | the manager's vente, encaissement, return | `duplicate` | its author, version above the server's: replaced, old copy in `private.document_history`; otherwise `stale_version` or `not_author` |
+    | Tournée | any | `duplicate` | its rep (author), version above: replaced, new stamps added |
+    | Chargement (Q9) | manager only | `duplicate` | `conflict` (`locked`), delete too |
+    | Master data | catalogue, places, settings, clients | `duplicate` | the last write wins, unless its version is below the server's (`stale_version`: an old backup) |
+
+    Room already raises a document's `version` when one of its lines changes (`ChangeTracking.kt`), so a visit makes
+    a tournée a new version.
+  - **A rep and clients:** a rep sends a new client, or changes only its phone, address, GPS, photo and note; any
+    other field they send is ignored. A rep never deletes a client.
+  - **Flags** in `public.document_flags` (owner and managers read it, reps do not): `price_differs` (with the price
+    the phone had beside the product's), `remise`, `duplicate_numero`, `client_not_allowed`. The answer lists them.
+  - **Conflicts** in `public.sync_conflicts` (owner and managers read it): the copy the server did not take, beside
+    the one it kept (Q6), once per distinct copy.
+  - **The settings' PD4 switches** are not the phone's to set: an upload leaves them as they are.
+  - **Speed** on this PC: a 5-line bon in about 4 ms, 300 lines in 170 ms: the manager's 80 000 sales in about
+    5 minutes of server time.
+  - **Results:** 84 pilot checks (24 new) and main's 129 pass. Four deliberate breaks were each caught: a rep's sent
+    bon no longer locked; the server trusting the phone's `rep_id`; an unknown reference refused instead of retried;
+    the price flag never raised.
+  - **Fixed on the way:**
+    - `run.sh` and `tools/staging.sh` now run psql in UTF-8. On Windows, psql writing to a console (or to `NUL`)
+      reads files in the console's code page: « pièce » in a migration reached the database as « piÃ¨ce ». In P2.7
+      that would have put the wrong unit check on staging.
+    - P2.3's policy on `chargement_sessions` had a name over PostgreSQL's 63 characters; it is shorter now.
+- **Who creates a rep's camion: recommendation (built so, waiting for your word).** **The server**, never a phone:
+  - **When:** in P3's join, as soon as a rep joins, in the same transaction as their membership; and, until P3
+    exists, on the first chargement for that rep (`private.camion_of`).
+  - **Why:**
+    - the manager's phone has no camion to name: Room has no `stock_locations` table, only the chargement's `rep_id`
+      (v73). The server maps that rep to their camion, so **no Room change** and no new screen;
+    - a camion is the rep (D3): one per rep, created once, for good. On a phone two managers, or a manager offline,
+      could each create one, and the server would have to merge them;
+    - a rep's phone needs no camion id to sell: its sales name the rep.
+  - **What it gives:** named « Camion <the rep's name> »; it stays the rep's after they leave, so the manager can
+    unload it; a chargement made before the pilot has no camion and is no rep's.
+  - **The other way** (the manager's phone creates it) would need a Room table and a schema version on main, for no
+    gain in the pilot.
+
+#### The answers and reasons a phone can get (§3.6, §3.7)
+
+The app shows each in French and Arabic (P4). The French below is a draft for you to read; the Arabic follows the
+glossary in P4.
+
+| Answer | Reason | What it means | Draft French for the status screen |
+|---|---|---|---|
+| `accepted` | | On the server | « Envoyé » |
+| `duplicate` | | Already on the server, the same | « Envoyé » |
+| `retry_later` | `unknown_reference` | Names a client, product or tournée not sent yet; retried after | « En attente : un client ou un produit n'est pas encore envoyé » |
+| `conflict` | `locked` | A sent document was changed or deleted | « Déjà envoyé : il ne se modifie plus. Corrigez par un retour et un nouveau bon » (a chargement: « …par un nouveau chargement ou un déchargement ») |
+| `conflict` | `not_author` | Someone else's document | « Ce document a été créé par un autre utilisateur » |
+| `conflict` | `stale_version` | The server holds a newer copy | « Une version plus récente est déjà sur le serveur » |
+| `conflict` | `stamp_changed` | A stamp's recorded time was changed | « L'heure enregistrée d'un document envoyé ne peut pas changer » |
+| `refused` | `not_member` | This phone or account is no longer the business's | « Ce téléphone n'est plus relié à l'entreprise » |
+| `refused` | `not_allowed` | The role may not send it | « Votre rôle ne permet pas d'envoyer ce document » |
+| `refused` | `unknown_kind` | An app newer or older than the server | « Mettez l'application à jour » |
+| `refused` | `invalid_document` | Malformed (no uuid, a foreign line or stamp) | « Document incomplet : il reste sur ce téléphone » |
+| `refused` | `too_many_lines` | Over 300 lines | « Plus de 300 lignes : document trop long pour l'envoi » |
+| `refused` | `unknown_rep` | A chargement for someone who is not a rep | « Le vendeur de ce chargement n'est pas dans l'entreprise » |
+| `refused` | `invalid_value` | A value the tables refuse (too long, out of range, not a date) | « Une valeur est refusée (texte trop long, montant ou date invalide) » |
+
+A `conflict` or `refused` document stays on the phone and is shown, never dropped (§3.2).
 
 ### P2.5 The Edge Function `sync-push`: size, rate and the switch
 

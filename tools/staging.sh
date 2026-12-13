@@ -65,8 +65,10 @@ if [[ -z "${PG_BIN:-}" ]]; then
 fi
 [[ -n "${PG_BIN:-}" ]] || refuse "no PostgreSQL found under /c/Program Files/PostgreSQL: set PG_BIN to its bin folder"
 
+# UTF-8 always: on Windows, psql writing to a console (or to NUL) would otherwise read files in the console's code
+# page, and « pièce » in a migration would reach the server as « piÃ¨ce ».
 staging_psql() {
-    PGPASSWORD="$password" PGSSLMODE=require PGCONNECT_TIMEOUT=15 \
+    PGPASSWORD="$password" PGSSLMODE=require PGCONNECT_TIMEOUT=15 PGCLIENTENCODING=UTF8 \
         "$PG_BIN/psql" -X -h "$host" -p 5432 -U "$user" -d postgres "$@"
 }
 

@@ -552,7 +552,7 @@ create policy "trust_stamps: managers, and the rep's own" on public.trust_stamps
     using ((select private.sees_rep_row(business_id, rep_id)));
 
 -- A session: the managers, and a rep who reads one of its chargements (the chargements' own policy decides which)
-create policy "chargement_sessions: managers, and a rep with a chargement in it" on public.chargement_sessions
+create policy "chargement_sessions: managers, and its camions' reps" on public.chargement_sessions
     for select to authenticated
     using ((select private.has_role(business_id, array['owner', 'manager']))
            or exists (select 1 from public.chargements c

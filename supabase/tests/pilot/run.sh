@@ -14,6 +14,9 @@
 # lives while it runs (default: a new temporary folder). The cluster is stopped and deleted at the end. Its port
 # (PGPORT_PILOT, default 54339) is not main's, so both runs can go at once.
 set -euo pipefail
+# UTF-8 always: on Windows, psql writing to a console (or to NUL) reads files in the console's code page, so a
+# migration loaded from a terminal and a test whose output is captured would disagree on « pièce ».
+export PGCLIENTENCODING=UTF8
 
 here="$(cd "$(dirname "$0")" && pwd)"
 supabase="$(cd "$here/../.." && pwd)"
@@ -67,7 +70,7 @@ echo "ok: main's SQL tests pass on top of the drafts ($main_checks checks): Solo
 
 # 4. the pilot's SQL tests; each prints "ok: …" per check, and the first failure stops it
 checks=0
-for test in base_test.sql catalogue_rls_test.sql documents_rls_test.sql; do
+for test in base_test.sql catalogue_rls_test.sql documents_rls_test.sql push_test.sql; do
     output="$(cd "$here" && sql -f "$test" 2>&1)" || { echo "$output"; exit 1; }
     echo "$output" | grep -o 'ok: .*'
     checks=$((checks + $(echo "$output" | grep -c 'ok: ')))
