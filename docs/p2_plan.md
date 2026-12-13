@@ -113,6 +113,29 @@ Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P
     `information_schema`, so a cost column added later fails it.
 - **You check:** in the staging project's Studio (P2.7), open `products` as rep A (« impersonate »): there's no price
   you shouldn't see.
+- **As built (2026-12-13):**
+  - `supabase/pilot/migrations/20261213140000_pilot_catalogue.sql`: the 10 tables, each made through
+    `private.track_table`. `authenticated` gets `select` only, and each table has one policy: active members read
+    (`private.is_member`, the existing style), the deleted rows included, since a phone learns of a delete by pulling
+    it.
+  - **Room's column names are kept** (`nom`, `image_uri`, `sort_order`…), so the phone maps a row without renaming.
+    An Int reference becomes the parent's uuid, with a key on `(business_id, …_id)`: a row can name only a row of its
+    own business. The copied names (`category_name`…) go as the phone holds them.
+  - **Not on the server:** `purchase_price`, `supplier_id`, `supplier_name` (costs); `stock`, `camion_stock` and
+    `packages` (derived; today's form always saves `packages` as 0).
+  - **`business_settings_shared`:** one row per business, with the fields of Q3 and the PD4 switches as four columns
+    holding the owner's values (create clients, sell on credit: yes; change a price, give a remise: no).
+  - **`stock_locations`** (`docs/sync_plan.md` §4.4): the dépôt and the camions. A camion has a rep, the dépôt has
+    none; one dépôt per business and one camion per rep, among the rows not deleted. `rep_id` names no `auth.users`
+    row, so a camion and what was sold from it outlive the rep's account. Who creates a rep's camion is settled in
+    P2.4, with P3's join.
+  - **Checks beside the access rules:** names 200 characters, notes 1 000, prices and quantities in §3.3's ranges; a
+    unit is `carton`, `pièce` or `kg`; a photo or a logo is an `img:<sha256>` reference, never its bytes. P4 maps
+    what a phone holds outside these (a legacy unit, a photo not yet moved to the image store).
+  - **Results:** 44 pilot checks (13 new) and main's 129 pass. Three deliberate breaks were each caught:
+    - a policy open to everyone: the owner read the other business's product;
+    - a `purchase_price` column: the cost check names it;
+    - reps left out of a policy: rep A read 0 of 2 products.
 
 ### P2.3 Sales documents, tournées, chargements and stamps, with their access rules
 

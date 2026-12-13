@@ -9,3 +9,5 @@
 
 # Staging's project, host and database password (docs/p2_plan.md §2.1): never committed
 .staging.env
+# The same file saved without its leading dot: never committed either
+staging.env
