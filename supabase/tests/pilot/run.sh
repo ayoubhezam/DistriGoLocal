@@ -87,11 +87,10 @@ pilot_node=("$tests/sync_push.test.ts")
 for file in "$tests"/*.test.ts; do
     [[ " ${pilot_node[*]} " == *" $file "* ]] || main_node+=("$file")
 done
-# Skipped here: main's test of Pub/Sub's token is cryptography only (no database, so the drafts cannot change it), and
-# fails one run in four: its forged signature changes the last base64url character, which is padding when it is « A ».
-# Remove the skip once main has fixed it.
-output="$(node_tests --test-skip-pattern="^a Pub/Sub push is accepted only with Google's signed token" "${main_node[@]}" 2>&1)" ||
-    { echo "$output"; echo "FAILED: main's function tests, on top of the drafts"; exit 1; }
+output="$(node_tests "${main_node[@]}" 2>&1)" || { echo "$output"; echo "FAILED: main's function tests, on top of the drafts"; exit 1; }
+if [[ "$(echo "$output" | sed -n 's/^# skipped //p')" != "0" ]]; then
+    echo "$output"; echo "FAILED: one of main's function tests was skipped"; exit 1
+fi
 echo "ok: main's function tests pass on top of the drafts ($(echo "$output" | sed -n 's/^# pass //p') tests): Solo's functions are unchanged"
 output="$(node_tests "${pilot_node[@]}" 2>&1)" || { echo "$output"; echo "FAILED: the pilot's function tests"; exit 1; }
 if [[ "$(echo "$output" | sed -n 's/^# skipped //p')" != "0" ]]; then

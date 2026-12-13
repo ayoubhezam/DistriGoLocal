@@ -407,8 +407,8 @@ A `conflict` or `refused` document stays on the phone and is shown, never droppe
     skips sync-push's three database tests (no pilot tables there) and runs the five others.
   - **Found on the way, in main:** `play.test.ts`'s Pub/Sub token test fails one run in four (107 of 400 tries): its
     forged signature changes the last base64url character, and when that character is « A », the « B » that
-    replaces it is padding and decodes to the same bytes. It is cryptography only, so the pilot runner skips it by
-    name, with the reason; the fix (change a character in the middle) belongs on `main`.
+    replaces it is padding and decodes to the same bytes. Fixed on `main` (a6ea4e8: a character in the middle
+    changes; 0 failures in 40 runs), merged, and the pilot runner runs it again.
 
 ### P2.6 Client debt, and the time check
 
