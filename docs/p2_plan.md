@@ -1,7 +1,7 @@
 # P2: the server for the Business pilot — plan
 
-Status: **approved 2026-12-13** (owner), with the answers of §5. P2 of `docs/sync_plan.md` §12.7, on `business/s1`.
-Q9, the owner's own question, is open: a recommendation waits for the decision (§5).
+Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P2 of `docs/sync_plan.md` §12.7, on
+`business/s1`.
 
 - P2 is server only: tables, access rules, upload functions, the client-debt function and the time check. **No app
   change, no Room change.** The app starts calling the server in P4 (upload) and P5 (download).
@@ -170,7 +170,13 @@ Q9, the owner's own question, is open: a recommendation waits for the decision (
     - A rep sends only the 5 rep kinds. A chargement or a catalogue row from a rep is refused (`not_allowed`).
     - A rep's client edit touches only phone, address, GPS, photo and note (`docs/sync_plan.md` §5).
     - A sent document is locked (PD5): a second, different version of a rep's document is a `conflict`, never an
-      update. The manager's own documents wait for Q9.
+      update.
+    - **The manager's own ventes, encaissements and client returns stay editable (Q9).** A version from its own
+      author, an owner or manager, above the server's replaces the header and the lines in one transaction
+      (`accepted`, with a new `server_seq`). The replaced copy goes to a private history table no app reads. A delete
+      arrives as `deleted_at`.
+    - **Chargements are locked once sent (Q9),** like a rep's documents: a changed copy is a `conflict`. A mistake
+      is corrected by a new chargement or a déchargement.
   - **Flags, not refusals** (§12.2 and Q5):
     - a rep's line price differs from the product's price;
     - a rep gave a remise;
@@ -192,6 +198,8 @@ Q9, the owner's own question, is open: a recommendation waits for the decision (
   - each kind accepted once;
   - the same document sent 3 times: one row, the same lines, `duplicate` twice;
   - a changed copy gives `conflict`, and the server's copy is unchanged;
+  - the manager's own vente, edited, is accepted as a new version, and the old one is in the history; the same for a
+    payment and a return; a sent chargement, changed, gives `conflict`;
   - a rep's chargement is refused;
   - a forged `created_by` or `rep_id` is replaced by the true one;
   - an unknown client answers `retry_later`, then `accepted` once the client is sent;
@@ -446,6 +454,7 @@ server never sends a sentence.
 | **Q6** | The same document sent again with different content | The server keeps its copy (`conflict`) and you are shown both. |
 | **Q7** | `agent` | `rep` is added beside it; `agent` stays allowed and unused. |
 | **Q8** | Going live | After P2.7, at the start of P4, on your word: the drafts move to main, then `db push` and the function deploy. |
+| **Q9** | After upload, may the manager still edit his own documents? | **Yes** for his own ventes, encaissements and client returns: an edit is sent as a new version, a delete as `deleted_at` (P2.4, P4). **No** for chargements: locked once sent, corrected by a new chargement or a déchargement. |
 
 ### Q3: what `business_settings_shared` holds
 
@@ -474,27 +483,15 @@ Read from the printing code: `ThermalLayout` (the thermal bon), `ReceiptPdfGener
   When one of them is built on main, its setting joins this row in the same change, so a rep's bon prints it too.
 - **Left out on purpose:** `cost_method` (costs never leave your phone), `remise_max_pct` (reps give no remise).
 
-### Q9, open: after upload, may the manager still edit his own dépôt documents?
+### Q9: the manager's own documents after upload (decided 2026-12-13)
 
-Your question of 2026-12-13. **Recommendation, waiting for your decision:**
-
-- **Yes.** Your own ventes, encaissements and client returns stay editable and deletable after upload, as in Solo
-  today. Each edit is sent as a new version that replaces the server's copy; a delete is sent as `deleted_at`.
-- **A rep's sent documents stay locked** (PD5): you correct them with a return and a new bon, as the rep would.
-- **Why:**
-  - The lock protects you: a rep's sent bon is your evidence of what was sold and cashed. Your own documents are the
-    books themselves. Locking them would take away what Solo lets you do today, and protect no one.
-  - Nothing can conflict. Only your phone writes your documents (rule 1), so the version check of `docs/sync_plan.md`
-    §6.5 always passes.
-  - On the server, your documents feed the client debt that reps see (PD2). A sent edit keeps that figure right.
-    With a lock, a typo would need a return and a new bon, and the debt would show both until then.
-- **What it costs:**
-  - P2.4: a document from an owner or manager, already on the server, whose `created_by` is the sender and whose
-    `version` is above the server's, replaces the header and the lines in one transaction (`accepted`, with a new
-    `server_seq`). The replaced copy is kept in a private history table that no app reads: it explains a debt that
-    moved. About half a day.
-  - P4: the manager's phone sends his edits and deletes (his tombstones), not only new documents.
-- **Chargements:** I would apply the same rule, since only you write them. One consequence for P5: an edit changes
-  the rep's camion stock when it reaches the rep's phone, possibly after the rep sold from that load.
-- **Either way, unchanged:** purchases, pertes, inventaire and charges never leave your phone in the pilot (§12.8),
-  so they stay editable as today.
+- **Ventes, encaissements, client returns: editable.** As in Solo today. Each edit goes up as a new version that
+  replaces the server's copy; the replaced copy is kept in a private history table, which explains a debt that moved.
+  A delete goes up as `deleted_at`. Only the manager's phone writes these (rule 1), so nothing can conflict, and the
+  debt reps see (PD2) stays right.
+- **Chargements: locked once sent,** like a rep's documents (PD5). A mistake is corrected by a new chargement or a
+  déchargement, so a rep's camion stock never changes under them after they sold from a load.
+- **A rep's sent documents: locked** (PD5), unchanged.
+- **Unchanged either way:** purchases, pertes, inventaire and charges never leave the manager's phone in the pilot
+  (§12.8), so they stay editable as today.
+- **Cost:** about half a day in P2.4; in P4 the manager's phone also sends his edits and deletes.
