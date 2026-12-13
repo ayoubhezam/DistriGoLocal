@@ -88,7 +88,11 @@ test("a Pub/Sub push is accepted only with Google's signed token for our audienc
     assert.equal(await verifyPushToken(token({ ...good, exp: seconds - 600 }), identity, [jwk], now), false);
     assert.equal(await verifyPushToken(token({ ...good, iss: "https://evil.example" }), identity, [jwk], now), false);
     assert.equal(await verifyPushToken(token(good, "unknown-kid"), identity, [jwk], now), false);
-    const forged = token(good).replace(/.$/, (c) => (c === "A" ? "B" : "A"));
+    // One character of the signature changed, in its middle: the last one would not do, since of a 256-byte signature
+    // it carries 2 bits and 4 of padding, and « A » and « B » there decode to the same bytes (one run in four)
+    const signed = token(good);
+    const middle = signed.lastIndexOf(".") + Math.floor((signed.length - signed.lastIndexOf(".")) / 2);
+    const forged = signed.slice(0, middle) + (signed[middle] === "A" ? "B" : "A") + signed.slice(middle + 1);
     assert.equal(await verifyPushToken(forged, identity, [jwk], now), false);
     assert.equal(await verifyPushToken(null, identity, [jwk], now), false);
 });
