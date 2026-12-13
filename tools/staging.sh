@@ -4,8 +4,15 @@
 #   tools/staging.sh target          the project the commands below would reach; connects to nothing
 #   tools/staging.sh check           the same, then connects and prints the server's version
 #   tools/staging.sh psql [args…]    psql on the staging database (PostgreSQL's psql, PG_BIN as in the tests)
+#   tools/staging.sh push            main's migrations, then the pilot drafts, each once and in one transaction
+#   tools/staging.sh deploy          the sync-push Edge Function (Supabase CLI, --use-api: no Docker)
+#   tools/staging.sh smoke [--once]  supabase/tests/smoke/pilot_staging.mjs, end to end over HTTP (P2.7); --once:
+#                                    one upload from the smoke's rep A, and the server's answer
 #
-# P2.7 adds push (main's migrations, then the pilot drafts), deploy (sync-push) and smoke.
+# push records each file in supabase_migrations.schema_migrations, as `supabase db push` does, with its SHA-256: a
+# file changed after it was applied is refused, since staging cannot apply it twice. A draft staging holds is frozen:
+# a correction is a new draft (supabase/pilot/README.md). deploy and smoke use the Supabase CLI login (npx supabase login, once) and name staging's ref
+# explicitly, never a link; smoke pipes the project's API keys from the CLI into the script, unprinted.
 #
 # It reads supabase/.staging.env (gitignored; STAGING_ENV names another file): STAGING_PROJECT_REF, STAGING_DB_HOST,
 # STAGING_DB_PASSWORD. It refuses to run when that target is the live project, the one the app signs in to
@@ -20,8 +27,8 @@ refuse() { echo "staging.sh: $1" >&2; exit 1; }
 
 command="${1:-}"
 case "$command" in
-    target | check | psql) shift ;;
-    *) echo "usage: tools/staging.sh target | check | psql [psql args…]" >&2; exit 2 ;;
+    target | check | psql | push | deploy | smoke) shift ;;
+    *) echo "usage: tools/staging.sh target | check | psql [psql args…] | push | deploy | smoke" >&2; exit 2 ;;
 esac
 
 live="$(live_project_ref "$root")"
@@ -79,5 +86,40 @@ case "$command" in
         ;;
     psql)
         staging_psql -v ON_ERROR_STOP=1 "$@"
+        ;;
+    push)
+        staging_psql -v ON_ERROR_STOP=1 -q -c "create schema if not exists supabase_migrations;
+            create table if not exists supabase_migrations.schema_migrations
+                (version text primary key, statements text[], name text);"
+        for file in "$root"/supabase/migrations/*.sql "$root"/supabase/pilot/migrations/*.sql; do
+            name="$(basename "$file" .sql)"
+            version="${name%%_*}"
+            digest="$(sha256sum "$file" | cut -d' ' -f1)"
+            stored="$(staging_psql -At -c "select coalesce(statements[1], 'none') from supabase_migrations.schema_migrations
+                                            where version = '$version'")"
+            if [ "$stored" = "sha256:$digest" ]; then
+                echo "already applied: $name"
+                continue
+            elif [ -n "$stored" ]; then
+                refuse "$name was applied before and has changed since: staging cannot apply it again (it needs a fresh staging)"
+            fi
+            staging_psql -v ON_ERROR_STOP=1 -q -1 -f "$file" \
+                -c "insert into supabase_migrations.schema_migrations (version, statements, name)
+                    values ('$version', array['sha256:$digest'], '${name#*_}')" >/dev/null \
+                || refuse "$name failed: nothing of it was applied"
+            echo "applied: $name"
+        done
+        ;;
+    deploy)
+        # Only sync-push, named: a deploy without names would send every function of the folder.
+        (cd "$root" && npx -y supabase@2.120.0 functions deploy sync-push --project-ref "$ref" --use-api)
+        ;;
+    smoke)
+        tests="$root/supabase/functions/tests"
+        [[ -d "$tests/node_modules" ]] || (cd "$tests" && npm ci --no-audit --no-fund >/dev/null)
+        keys="$(cd "$root" && npx -y supabase@2.120.0 projects api-keys --project-ref "$ref" -o json 2>/dev/null)" \
+            || refuse "could not read staging's API keys: is the Supabase CLI logged in (npx supabase login)?"
+        printf '%s' "$keys" | STAGING_DB_HOST="$host" STAGING_DB_USER="$user" STAGING_DB_PASSWORD="$password" \
+            node "$root/supabase/tests/smoke/pilot_staging.mjs" "$ref" "$@"
         ;;
 esac

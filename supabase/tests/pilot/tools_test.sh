@@ -23,7 +23,12 @@ env_file() { printf '%s\n' "$@" > "$work/env"; }
 env_file "STAGING_PROJECT_REF=$live" "STAGING_DB_HOST=aws-0-eu-west-1.pooler.supabase.com" "STAGING_DB_PASSWORD=$secret"
 out="$(staging)" && failed "staging.sh ran against the live project" "$out"
 [[ "$out" == *"is the LIVE project"* ]] || failed "staging.sh refused the live project without saying why" "$out"
-echo "ok: staging.sh refuses the live project's ref"
+# The commands that write to a project, deploy to it or use its keys stop at the same check, before anything runs
+for command in push deploy smoke; do
+    out="$(STAGING_ENV="$work/env" "$root/tools/staging.sh" "$command" 2>&1)" && failed "staging.sh $command ran against the live project" "$out"
+    [[ "$out" == *"is the LIVE project"* ]] || failed "staging.sh $command did not refuse the live project first" "$out"
+done
+echo "ok: staging.sh refuses the live project's ref, for push, deploy and smoke too"
 
 env_file "STAGING_PROJECT_REF=abcdefghijklmnopqrst" "STAGING_DB_HOST=db.$live.supabase.co" "STAGING_DB_PASSWORD=$secret"
 out="$(staging)" && failed "staging.sh ran against the live project's database host" "$out"

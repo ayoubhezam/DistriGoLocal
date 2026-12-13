@@ -1,7 +1,7 @@
 # P2: the server for the Business pilot — plan
 
-Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P2 of `docs/sync_plan.md` §12.7, on
-`business/s1`.
+Status: **built and tested 2026-12-13** (P2.1–P2.7); closes with the owner's Studio check of P2.7. Approved by the owner
+2026-12-13, with the answers of §5, Q9 included. P2 of `docs/sync_plan.md` §12.7, on `business/s1`.
 
 - P2 is server only: tables, access rules, upload functions, the client-debt function and the time check. **No app
   change, no Room change.** The app starts calling the server in P4 (upload) and P5 (download).
@@ -507,6 +507,61 @@ A `conflict` or `refused` document stays on the phone and is shown, never droppe
 - **You check:**
   - in staging Studio, impersonate rep A and browse `ventes`, `vente_items` and `products`;
   - flip the switch for the test business and see the next push answer `paused`.
+- **As built (2026-12-13):**
+  - **`tools/staging.sh`** gains three commands. Each one first refuses live's ref, as `target` does
+    (`tools_test.sh` checks all three).
+    - **`push`:** main's 14 migrations, then the 6 drafts, each in its own transaction. Each file is recorded in
+      `supabase_migrations.schema_migrations` with its SHA-256. A second push applies nothing, and a file changed
+      after staging applied it is refused: a correction is a new draft (`supabase/pilot/README.md`). All 20 applied
+      cleanly on staging, vault and `pg_cron` included.
+    - **`deploy`:** `sync-push` only, by name, to staging's ref (`--use-api`, no Docker), never through a link.
+    - **`smoke`:** pipes the project's API keys from the CLI login into the script, unprinted. The database password
+      goes by environment, unprinted too.
+  - **`supabase/tests/smoke/pilot_staging.mjs`**, 26 checks:
+    - Setup:
+      - creates the business « Pilote Smoke » and its three accounts. Passwords are random and never kept; the next
+        run deletes and recreates them;
+      - adds their memberships and phones through the database, as P3's join will;
+      - everything a phone does then goes over HTTP.
+    - Checked:
+      - all 13 kinds accepted (the manager's 14 documents, rep A's 5 stamped ones, rep B's bon);
+      - a bon sent twice is a `duplicate`, and a changed copy is a `conflict` (`locked`) that the manager reads;
+      - the server made « Camion Karim » for rep A's chargement;
+      - `413` for 600 KB and for 51 documents; `401` with no account;
+      - the switch: `503 paused` with `Retry-After: 60`; then, resumed, the same document `accepted`, not a
+        duplicate, so the paused call wrote nothing;
+      - rep A through PostgREST: all 25 pilot tables readable; no cost column in any of them; no row of rep B's
+        (their bon, its line and its stamp, which the manager does read); every client; their own bon with its two
+        lines;
+      - the debts: C1 760, C2 400 and C3 0. Asked again from the last number, nothing has changed. Anonymous callers
+        are refused;
+      - rep A's bon stamp: `exact` and no badge, at the bon's real moment plus 61–120 ms, the upload's travel. The
+        check allows for this PC's clock, measured against the database at 1.1 s ahead;
+      - a burst from rep B's phone: 30 calls pass, then `429` with `Retry-After` ≤ 60 s;
+      - every admitted call is in `private.sync_calls`, with counts and duration, never content.
+    - It leaves « Pilote Smoke » in place, for your Studio check. `smoke --once` sends one upload from its rep A and
+      prints the answer, to test the switch.
+  - **Found on staging, and fixed:** Supabase's runtime answers only once a request's body has been read to its end.
+    A body cancelled at the 512 KB cap got no `413`, only the platform's `503`, after about 160 s, both with a
+    declared size and streamed.
+    - Now, up to 4 MB: the body is read to its end and dropped, nothing past 512 KB is kept, and the `413` arrives in
+      under a second.
+    - Past 4 MB, or declared as more: the body is cancelled, and the platform answers `503` after about 160 s. No phone
+      sends that (P4 splits its uploads under 512 KB), and a `503` is retried with backoff.
+    - The function's Node tests check both cases. A deliberate break, cancelling at the cap again, was caught.
+  - **`supabase/pilot/README.md`:** where the drafts run today. When you say so, how they reach main, then live:
+    - drafts, tests and `sync-push` move to main, renamed with that day's dates;
+    - `db push --dry-run`, then `db push`, from the main worktree;
+    - the function is deployed by name;
+    - the switch is paused for everyone at once, until P6;
+    - a check on live with its own test business, deleted at the end.
+  - **Results:**
+    - locally: 119 pilot checks (1 new function test), main's 129 SQL checks and 63 function tests;
+    - on staging: 26 of 26, in three runs on the same project.
+  - **What rep A should see in Studio:**
+    - `ventes`: only V-SMOKE-0002 (600), not the manager's V-SMOKE-0001 or rep B's V-SMOKE-0003;
+    - `vente_items`: its two lines;
+    - `products`: two, with no purchase price or supplier column.
 
 ---
 
@@ -598,7 +653,7 @@ These hold for every sync function, P2 and later (P4, P5).
 
 | Limit | Value |
 |---|---|
-| Body | 512 KB, read with a cap (`413` past it) |
+| Body | 512 KB (`413` past it). A longer body is read to its end and dropped, up to 4 MB, so the `413` reaches the phone (P2.7) |
 | Documents per call | 50 |
 | Lines per document | 300 |
 | Text fields | Names 200 characters, notes 1 000 |

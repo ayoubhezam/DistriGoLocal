@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import postgres from "postgres";
-import { MAX_BODY_BYTES, MAX_DOCUMENTS, readCapped } from "../sync-push/limits.ts";
+import { MAX_BODY_BYTES, MAX_DOCUMENTS, MAX_DRAINED_BYTES, readCapped } from "../sync-push/limits.ts";
 import { type Deps, handle } from "../sync-push/push.ts";
 
 const url = process.env.DISTRIGO_TEST_DB_URL;
@@ -44,14 +44,15 @@ const nothing = (n: number) => Array.from({ length: n }, () => ({ kind: "nothing
 
 // ───────────────────────────── The size, before anything else ─────────────────────────────
 
-test("a body over 512 KB is refused (413) after reading at most a little past the cap, and the rest is never read", async () => {
+test("a body over 512 KB is refused (413): read to its end and dropped, so that the answer reaches the phone", async () => {
+    // Supabase's runtime answers only once the body has been read: one cancelled half way got the platform's 503
+    // after 150 s instead of this 413 (staging, P2.7)
     const chunk = new Uint8Array(64 * 1024).fill(0x20);
     let pulled = 0;
     let cancelled = false;
-    // 8 MB on offer: a function that read it all would answer 400 (not JSON), and the count would show it
-    const big = new ReadableStream<Uint8Array>({
+    const oneMegabyte = new ReadableStream<Uint8Array>({
         pull(controller) {
-            if (pulled >= 8 * 1024 * 1024) return controller.close();
+            if (pulled >= 1024 * 1024) return controller.close();
             pulled += chunk.byteLength;
             controller.enqueue(chunk);
         },
@@ -61,26 +62,53 @@ test("a body over 512 KB is refused (413) after reading at most a little past th
     }, { highWaterMark: 0 });
     const { sql, asked } = fakeDatabase({ status: "ok" });
     const request = new Request(ENDPOINT, {
-        method: "POST", body: big, headers: { authorization: `Bearer ${someone.user}` }, duplex: "half",
+        method: "POST", body: oneMegabyte, headers: { authorization: `Bearer ${someone.user}` }, duplex: "half",
     } as RequestInit);
     const response = await handle(request, { sql, userOf });
     assert.equal(response.status, 413);
     assert.deepEqual(await response.json(), { status: "too_large", limit: "body", max: MAX_BODY_BYTES });
-    assert.ok(cancelled, "the body was not let go");
-    assert.ok(pulled <= MAX_BODY_BYTES + 4 * chunk.byteLength, `${pulled} bytes were read`);
+    assert.equal(pulled, 1024 * 1024, "the body was not read to its end");
+    assert.ok(!cancelled, "the body was cancelled");
     assert.equal(asked.length, 0, "the database was asked");
 });
 
-test("a body that says it is over 512 KB is refused without reading a byte; exactly the cap is read whole", async () => {
+test("past 4 MB, a body is let go: cancelled after 4 MB, or at once when it says it is longer", async () => {
+    const chunk = new Uint8Array(64 * 1024).fill(0x20);
     let pulled = 0;
+    let cancelled = false;
+    // 64 MB on offer: a function that read it all would take every byte
+    const endless = new ReadableStream<Uint8Array>({
+        pull(controller) {
+            if (pulled >= 64 * 1024 * 1024) return controller.close();
+            pulled += chunk.byteLength;
+            controller.enqueue(chunk);
+        },
+        cancel() {
+            cancelled = true;
+        },
+    }, { highWaterMark: 0 });
+    assert.equal(await readCapped(new Request(ENDPOINT, { method: "POST", body: endless, duplex: "half" } as RequestInit)), null);
+    assert.ok(cancelled, "the body was not let go");
+    assert.ok(pulled <= MAX_DRAINED_BYTES + 2 * chunk.byteLength, `${pulled} bytes were read`);
+
+    let touched = 0;
     const announced = new Request(ENDPOINT, {
         method: "POST",
-        headers: { "content-length": String(MAX_BODY_BYTES + 1) },
-        body: new ReadableStream({ pull(controller) { pulled++; controller.enqueue(new Uint8Array(1)); } }, { highWaterMark: 0 }),
+        headers: { "content-length": String(MAX_DRAINED_BYTES + 1) },
+        body: new ReadableStream({ pull(controller) { touched++; controller.enqueue(new Uint8Array(1)); } }, { highWaterMark: 0 }),
         duplex: "half",
     } as RequestInit);
     assert.equal(await readCapped(announced), null);
-    assert.equal(pulled, 0);
+    assert.equal(touched, 0);
+});
+
+test("a body that says it is over 512 KB is refused even when it is not; exactly the cap is read whole", async () => {
+    const announced = new Request(ENDPOINT, {
+        method: "POST",
+        headers: { "content-length": String(MAX_BODY_BYTES + 1) },
+        body: new Uint8Array(10),
+    });
+    assert.equal(await readCapped(announced), null);
 
     const exact = new Uint8Array(1000).fill(0x61);
     assert.equal((await readCapped(new Request(ENDPOINT, { method: "POST", body: exact }), 1000))?.byteLength, 1000);
