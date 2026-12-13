@@ -451,3 +451,8 @@ verify_jwt = false
 
 [functions.play-rtdn]
 verify_jwt = false
+
+# The Business pilot's uploads (docs/p2_plan.md P2.5). A function only business/s1 has (docs/branching.md §4): deployed
+# from there, to staging only until the owner's word. It authenticates its caller as the functions above do.
+[functions.sync-push]
+verify_jwt = false

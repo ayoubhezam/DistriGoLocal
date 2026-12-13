@@ -302,7 +302,7 @@ Status: **approved 2026-12-13** (owner), with the answers of §5, Q9 included. P
       reads files in the console's code page: « pièce » in a migration reached the database as « piÃ¨ce ». In P2.7
       that would have put the wrong unit check on staging.
     - P2.3's policy on `chargement_sessions` had a name over PostgreSQL's 63 characters; it is shorter now.
-- **Who creates a rep's camion: recommendation (built so, waiting for your word).** **The server**, never a phone:
+- **Who creates a rep's camion: decided 2026-12-13 (owner: approved).** **The server**, never a phone:
   - **When:** in P3's join, as soon as a rep joins, in the same transaction as their membership; and, until P3
     exists, on the first chargement for that rep (`private.camion_of`).
   - **Why:**
@@ -362,6 +362,53 @@ A `conflict` or `refused` document stays on the phone and is shown, never droppe
     arithmetic at the edges (the 30th call passes, the 31st waits, and the wait is right);
   - **SQL:** the counting is per device and per business; old counts are pruned.
 - **You check:** the limits table of §3 (numbers you can change).
+- **As built (2026-12-13):**
+  - **Files:**
+    - `supabase/functions/sync-push/`: `index.ts` (the Deno shell: the database, and asking Supabase Auth who
+      calls), `push.ts` (the work, which the Node tests run as Supabase does), `limits.ts` (the size), `protocol.ts`
+      (what a phone sends and gets back: the reference P4 follows);
+    - `supabase/pilot/migrations/20261213200000_pilot_limits.sql`: `private.sync_limits`, `private.sync_calls`,
+      `private.sync_admit`, `private.sync_call_done`;
+    - tests: `supabase/tests/pilot/limits_test.sql` and `supabase/functions/tests/sync_push.test.ts`;
+    - `supabase/config.toml`: `[functions.sync-push] verify_jwt = false`, as the other functions (they ask Supabase
+      Auth themselves). It is not deployed anywhere yet: staging in P2.7.
+  - **The call:** `{"device_id", "build", "documents": [{"kind", "doc"}, …]}`; `device_id` is the id the phone already
+    keeps from `license-activate` (`LicenseClient.kt`). The order of the checks:
+    1. the account (`401`);
+    2. **the size, before the device:** the device is named in the body, so the body is read first, up to 512 KB and
+       no further (`413`), then at most 50 documents (`413`). Nothing reaches the database before both pass;
+    3. `private.sync_admit`, one call to the database: the device and its member (`403 not_member`), the switch
+       (`503 paused`, `426 update_required`), the rates (`429`). An admitted call is counted;
+    4. each document goes to `private.push_document` in its own transaction. A document the server fails on (a lost
+       connection) answers `retry_later` / `server_error` and the others go on;
+    5. the log: the answers counted and the duration.
+  - **HTTP statuses:** `200` with one answer per document, in the order sent; `400` malformed (the field named);
+    `401`; `403 not_member`; `413 too_large` (`body` or `documents`, and the maximum); `426 update_required`;
+    `429 rate_limited` (`device`, `device_day` or `business`); `503 paused`. `429` and `503` carry `Retry-After`, the
+    exact wait. `protocol.ts` has the list.
+  - **The rates are a table, not code:** `private.sync_limits`, one row, changed from Studio
+    (`update private.sync_limits set device_calls_per_minute = 40, updated_at = now();`), holding from the next call.
+    The sizes stay in code: they are the app's contract (P4 splits its uploads by them).
+  - **The owner's and the managers' phones** get their own ceiling (§3.4), by role and always, not only for the first
+    upload: it caps a runaway phone, and a manager's normal day stays far below it.
+  - **Counted exactly:** sliding windows (the last minute, the last day), one call of a business at a time, so two
+    calls at once never both take the last place. `Retry-After` is when enough counted calls have left their
+    window. A refused call is not counted: a phone waiting out a `429` is not kept waiting longer by its own tries.
+  - **The log** (`private.sync_calls`): one row per admitted call (phone, time, documents counted, answers counted,
+    duration), kept 30 days; never a document, and the error log never quotes one either.
+  - **Speed** on this PC: a call of 50 bons of 5 lines (57 KB) in about 265 ms. At 60 calls a minute, the manager's
+    80 000 sales take about 27 minutes of calls.
+  - **Results:** 100 pilot checks (16 new: 8 SQL, 8 Node) and, on top of the drafts, main's 129 SQL checks and 62
+    function tests. Eight deliberate breaks were each caught: the body read past the cap; a 51st document let in;
+    a failed document stopping the call; `Retry-After` missing; the minute counted one call short; the per-business
+    lock removed; the day's limit ignoring the call's own documents; the managers' ceiling ignored.
+  - **Two runners, both green:** `supabase/tests/pilot/run.sh` now also runs the Edge Functions' Node tests on the
+    drafts: main's, then sync-push's, and fails if one of sync-push's is skipped. main's `run.sh` on this branch
+    skips sync-push's three database tests (no pilot tables there) and runs the five others.
+  - **Found on the way, in main:** `play.test.ts`'s Pub/Sub token test fails one run in four (107 of 400 tries): its
+    forged signature changes the last base64url character, and when that character is « A », the « B » that
+    replaces it is padding and decodes to the same bytes. It is cryptography only, so the pilot runner skips it by
+    name, with the reason; the fix (change a character in the middle) belongs on `main`.
 
 ### P2.6 Client debt, and the time check
 
@@ -523,11 +570,12 @@ Photos are not in these calls (P4, Storage, with their own limit).
 |---|---|
 | Per device | 30 calls a minute; 5 000 documents a day |
 | Per business | 300 calls a minute |
-| The manager's first upload (P4) | A higher ceiling, for the owner or manager only |
+| The owner's and managers' phones (their first upload, P4) | 60 calls a minute; 200 000 documents a day |
 
 - Over a limit: `429` with `Retry-After`. Nothing is lost, the phone waits.
 - Counted in `private.sync_calls`, as the activation codes' `code_attempts` already count attempts.
-- The numbers are a start, to tune after the pilot's first week (Q4).
+- The numbers are a start, to tune after the pilot's first week (Q4). They are a row of `private.sync_limits`,
+  changed from Studio without a deploy (P2.5).
 
 ### 3.5 The kill switch
 
