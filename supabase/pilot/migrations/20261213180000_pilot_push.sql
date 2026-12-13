@@ -158,7 +158,8 @@ $$;
 -- The columns the server sets, whatever a phone sends
 create function private.push_server_keys() returns text[] language sql immutable set search_path = '' as $$
     select array['business_id', 'created_by', 'rep_id', 'camion_id', 'server_seq', 'updated_at',
-                 'rep_can_create_clients', 'rep_can_sell_on_credit', 'rep_can_change_price', 'rep_can_give_remise']
+                 'rep_can_create_clients', 'rep_can_sell_on_credit', 'rep_can_change_price', 'rep_can_give_remise',
+                 'server_at', 'time_quality', 'time_badge']
 $$;
 
 -- What two copies of a row are compared on: everything but what the server sets, the phone's own clock and device
@@ -258,7 +259,10 @@ $$;
 
 -- ───────────────────────────── The upload ─────────────────────────────
 
-create function private.push_document(p_user uuid, p_device uuid, p_kind text, p_doc jsonb) returns jsonb
+-- p_clock: the phone's counter and boot count when it sent the upload, and the server's time when it arrived
+-- (sync-push); each new stamp's own time is worked out from it (private.stamp_time, P2.6).
+create function private.push_document(p_user uuid, p_device uuid, p_kind text, p_doc jsonb, p_clock jsonb default null)
+returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
     v_conf          jsonb := private.push_kinds() -> p_kind;
@@ -568,7 +572,7 @@ begin
         end loop;
 
         for v_stamp in select * from jsonb_array_elements(v_new_stamps) loop
-            perform private.push_put('trust_stamps', v_stamp);
+            perform private.push_put('trust_stamps', v_stamp || private.stamp_time(v_stamp, p_clock));
         end loop;
 
         -- ── Flags: accepted, and shown to the manager ──
@@ -638,7 +642,7 @@ revoke all on table public.document_flags, public.sync_conflicts, private.docume
 revoke all on function private.camion_of(uuid, uuid), private.push_kinds(), private.push_server_keys(),
                        private.push_content(jsonb), private.push_typed(text, jsonb, jsonb), private.push_stored(jsonb, uuid, uuid),
                        private.push_compared(jsonb, jsonb), private.push_put(text, jsonb, text),
-                       private.push_answer(text, uuid, text, text), private.push_document(uuid, uuid, text, jsonb)
+                       private.push_answer(text, uuid, text, text), private.push_document(uuid, uuid, text, jsonb, jsonb)
     from public, anon, authenticated;
 
 -- The flags and the conflicts: the owner and the managers read them (P6); reps do not

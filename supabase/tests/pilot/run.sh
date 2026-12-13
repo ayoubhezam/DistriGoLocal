@@ -72,7 +72,7 @@ echo "ok: main's SQL tests pass on top of the drafts ($main_checks checks): Solo
 
 # 4. the pilot's SQL tests; each prints "ok: …" per check, and the first failure stops it
 checks=0
-for test in base_test.sql catalogue_rls_test.sql documents_rls_test.sql push_test.sql limits_test.sql; do
+for test in base_test.sql catalogue_rls_test.sql documents_rls_test.sql push_test.sql limits_test.sql debts_test.sql times_test.sql; do
     output="$(cd "$here" && sql -f "$test" 2>&1)" || { echo "$output"; exit 1; }
     echo "$output" | grep -o 'ok: .*'
     checks=$((checks + $(echo "$output" | grep -c 'ok: ')))

@@ -6,7 +6,8 @@
 //   2. the size: the body is read up to 512 KB and no further, then at most 50 documents;
 //   3. private.sync_admit: the device, the kill switch, the rates; an admitted call is counted;
 //   4. each document goes to private.push_document in its own transaction, so one that fails never holds back the
-//      others;
+//      others. With it goes the phone's clock and the time the call arrived, from which each new stamp gets the
+//      server's own time (P2.6);
 //   5. private.sync_call_done logs how many got each answer and how long the call took. Never a document's content,
 //      not even in the error log.
 import type { JSONValue, Sql } from "npm:postgres@3.4.5";
@@ -33,6 +34,8 @@ function kindOf(error: unknown): string {
 
 export async function handle(request: Request, deps: Deps): Promise<Response> {
     const started = performance.now();
+    // When the call arrived: a stamp's exact time is this, minus the uptime the phone counted since the stamp
+    const receivedAt = new Date().toISOString();
     if (request.method !== "POST") return json({ status: "method_not_allowed" }, 405);
     try {
         const user = await deps.userOf(request);
@@ -70,6 +73,9 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
                 throw new Error(`sync_admit answered ${gate.status}`);
         }
 
+        const clock = sql.json({
+            elapsed_ms: upload.clock.elapsedMs, boot_count: upload.clock.bootCount, received_at: receivedAt,
+        });
         const results: Answer[] = [];
         const counts: Record<string, number> = {};
         for (const item of upload.documents) {
@@ -81,7 +87,8 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
                 try {
                     const [row] = await sql`
                         select private.push_document(${user}::uuid, ${upload.deviceId}::uuid, ${document.kind},
-                                                     ${sql.json(document.doc as JSONValue)}::jsonb) as answer`;
+                                                     ${sql.json(document.doc as JSONValue)}::jsonb,
+                                                     ${clock}::jsonb) as answer`;
                     answer = row.answer;
                 } catch (error) {
                     console.error(`sync-push: a ${document.kind} was not written: ${kindOf(error)}`);

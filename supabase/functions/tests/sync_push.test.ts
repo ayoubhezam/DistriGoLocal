@@ -18,12 +18,15 @@ interface Person {
     device: string;
 }
 
+/** The phone's clock in these calls: up 13 h 53 min since its 7th boot. */
+const CLOCK = { elapsed_ms: 50_000_000, boot_count: 7 };
+
 /** A call from this person's phone. */
-const upload = (person: Person, documents: unknown[], build = 1004) =>
+const upload = (person: Person, documents: unknown[], build = 1004, clock: unknown = CLOCK) =>
     new Request(ENDPOINT, {
         method: "POST",
         headers: { authorization: `Bearer ${person.user}`, "content-type": "application/json" },
-        body: JSON.stringify({ device_id: person.device, build, documents }),
+        body: JSON.stringify({ device_id: person.device, build, clock, documents }),
     });
 
 /** A stand-in for the database: answers sync_admit with `gate`, and notes what it was asked. */
@@ -106,7 +109,7 @@ test("a malformed call is refused (400) with the field named; no token 401; not 
             headers: token ? { authorization: `Bearer ${token}` } : {},
             body: method === "POST" ? body : undefined,
         }), { sql, userOf });
-    const valid = { device_id: someone.device, build: 1004, documents: nothing(1) };
+    const valid = { device_id: someone.device, build: 1004, clock: CLOCK, documents: nothing(1) };
     const cases: [string, string][] = [
         ["not json", "body"],
         ["[1, 2]", "body"],
@@ -115,6 +118,11 @@ test("a malformed call is refused (400) with the field named; no token 401; not 
         [JSON.stringify({ ...valid, build: 0 }), "build"],
         [JSON.stringify({ ...valid, build: 10.5 }), "build"],
         [JSON.stringify({ ...valid, build: "1004" }), "build"],
+        [JSON.stringify({ ...valid, clock: undefined }), "clock"],
+        [JSON.stringify({ ...valid, clock: { boot_count: 7 } }), "clock.elapsed_ms"],
+        [JSON.stringify({ ...valid, clock: { elapsed_ms: -1, boot_count: 7 } }), "clock.elapsed_ms"],
+        [JSON.stringify({ ...valid, clock: { elapsed_ms: 1.5, boot_count: 7 } }), "clock.elapsed_ms"],
+        [JSON.stringify({ ...valid, clock: { elapsed_ms: 1000, boot_count: "7" } }), "clock.boot_count"],
         [JSON.stringify({ ...valid, documents: [] }), "documents"],
         [JSON.stringify({ ...valid, documents: { kind: "vente" } }), "documents"],
     ];
@@ -350,4 +358,48 @@ test("paused (503), an old build (426) and a removed member (403) send nothing a
     const [{ calls }] = await sql`select count(*)::int as calls from private.sync_calls where business_id = ${crew.business}`;
     const [{ clients }] = await sql`select count(*)::int as clients from public.clients where business_id = ${crew.business}`;
     assert.deepEqual([calls, clients], [0, 0]);
+});
+
+test("each new stamp gets the server's time: the call's arrival minus the uptime since; a reboot gives the floor", { skip: noDatabase }, async (t) => {
+    const database = await pilotDatabase(t);
+    if (!database) return;
+    const { sql, crew } = database;
+    const deps = { sql, userOf };
+    const client = crypto.randomUUID();
+    assert.equal((await handle(upload(crew.owner, [{ kind: "client", doc: { row: { id: client, name: "Supérette Nour", version: 1 } } }]), deps)).status, 200);
+
+    // Two encaissements by the rep: one 2 h before the call in this boot, one before the phone last rebooted
+    const twoHours = 7_200_000;
+    const before = Date.now();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const payment = (id: string, stamp: Record<string, unknown>) => ({
+        kind: "client_payment",
+        doc: {
+            row: { id, client_id: client, amount: 500, created_at: iso(before - twoHours), version: 1 },
+            stamps: [{ id: crypto.randomUUID(), kind: "encaissement", subject_uuid: id, auto_time: true, ...stamp }],
+        },
+    });
+    const [sameBoot, earlierBoot] = [crypto.randomUUID(), crypto.randomUUID()];
+    const response = await handle(upload(crew.rep, [
+        payment(sameBoot, { wall_at: iso(before - twoHours), floor_at: iso(before - twoHours - 60_000),
+                            elapsed_ms: CLOCK.elapsed_ms - twoHours, boot_count: CLOCK.boot_count,
+                            server_at: "2020-01-01T00:00:00Z", time_quality: "exact", time_badge: false }),
+        payment(earlierBoot, { wall_at: iso(before - 30 * 3_600_000), floor_at: iso(before - 31 * 3_600_000),
+                               elapsed_ms: 900_000, boot_count: CLOCK.boot_count - 1 }),
+    ]), deps);
+    const after = Date.now();
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).results.map((r: { status: string }) => r.status), ["accepted", "accepted"]);
+
+    const stamps = await sql`select subject_uuid, server_at, time_quality, time_badge from public.trust_stamps
+                             where business_id = ${crew.business}`;
+    const of = (id: string) => stamps.find((s) => s.subject_uuid === id)!;
+    const exact = of(sameBoot);
+    assert.equal(exact.time_quality, "exact");
+    assert.equal(exact.time_badge, false);
+    // The call arrived between `before` and `after`: the stamp is 2 h earlier, whatever the phone sent as its time
+    const at = new Date(exact.server_at).getTime();
+    assert.ok(at >= before - twoHours - 1 && at <= after - twoHours + 1, `${exact.server_at}`);
+    assert.deepEqual([of(earlierBoot).time_quality, new Date(of(earlierBoot).server_at).toISOString()],
+                     ["floor", iso(before - 31 * 3_600_000)]);
 });

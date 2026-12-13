@@ -4,8 +4,11 @@
 // POST sync-push, with the account's bearer token:
 //   {"device_id": "<the phone's public.devices id, from license-activate>",
 //    "build": <the app's versionCode>,
+//    "clock": {"elapsed_ms": <SystemClock.elapsedRealtime() as the call is sent>,
+//              "boot_count": <Settings.Global.BOOT_COUNT, or null where the phone keeps none>},
 //    "documents": [{"kind": "vente", "doc": {"row": {…}, "items": […], "stamps": […]}}, …]}      1 to 50 of them
-// A document is as private.push_document takes it (supabase/pilot/migrations/20261213180000_pilot_push.sql).
+// A document is as private.push_document takes it (supabase/pilot/migrations/20261213180000_pilot_push.sql). The clock
+// gives each new stamp the server's own time (private.stamp_time, docs/sync_plan.md §12.5).
 //
 // The answer's body has a status, which the app switches on:
 //   200 ok               {"results": […]}: one per document, in the order sent, as private.push_document answers
@@ -32,6 +35,8 @@ export class TooManyDocuments extends Error {}
 export interface Upload {
     deviceId: string;
     build: number;
+    /** The phone's uptime counter and boot count as it sent the call. */
+    clock: { elapsedMs: number; bootCount: number | null };
     /** As sent: each is checked on its own (documentOf), so one malformed document refuses only itself. */
     documents: unknown[];
 }
@@ -61,10 +66,21 @@ export function parseUpload(bytes: Uint8Array): Upload {
     if (typeof build !== "number" || !Number.isInteger(build) || build < 1 || build > 2_147_483_647) {
         throw new BadRequest("build");
     }
+    const clock = body.clock;
+    if (!isObject(clock)) throw new BadRequest("clock");
+    const elapsedMs = clock.elapsed_ms;
+    if (typeof elapsedMs !== "number" || !Number.isSafeInteger(elapsedMs) || elapsedMs < 0) {
+        throw new BadRequest("clock.elapsed_ms");
+    }
+    const bootCount = clock.boot_count ?? null;
+    if (bootCount !== null && (typeof bootCount !== "number" || !Number.isInteger(bootCount) || bootCount < 0 ||
+                               bootCount > 2_147_483_647)) {
+        throw new BadRequest("clock.boot_count");
+    }
     const documents = body.documents;
     if (!Array.isArray(documents) || documents.length === 0) throw new BadRequest("documents");
     if (documents.length > MAX_DOCUMENTS) throw new TooManyDocuments();
-    return { deviceId, build, documents };
+    return { deviceId, build, clock: { elapsedMs, bootCount }, documents };
 }
 
 /** One document of the call, or null when it is not {"kind": <text>, "doc": {…}}. */

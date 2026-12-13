@@ -440,6 +440,48 @@ A `conflict` or `refused` document stays on the phone and is shown, never droppe
     - a counter gone backwards: `invalid`;
     - no boot count: the floor.
 - **You check:** the time cases as a short table, in words: what the manager would see in each.
+- **As built (2026-12-13):**
+  - `supabase/pilot/migrations/20261213220000_pilot_debts_times.sql`; tests `supabase/tests/pilot/debts_test.sql` and
+    `times_test.sql`, and one more Node test of `sync-push`.
+  - **Client debt:**
+    - `public.client_debts(business, since_seq, limit)`. **The business is named**: one account may belong to more
+      than one (memberships are keyed by business and user). Any active member gets every client's figure (PD3) and
+      nothing else; another business's member is refused (42501). Pages of up to 5 000, oldest first.
+    - **A stored figure, not a sum at each call:** `private.client_balances`, recomputed with the phone's formula by
+      triggers on ventes, payments and returns (a deleted one no longer counts), and created at 0 with each client.
+      A sale moved to another client changes both figures. A phone asking with the last number it got receives
+      only the debts that changed; an edit that leaves the debt as it was sends nothing.
+    - **Two uploads at once:** one business's debts are written one transaction at a time. Without that, a phone
+      asking between two uploads that commit in the other order than their numbers would get the larger number and
+      never see the smaller; and two payments of one client at once could count only one. The test holds the first
+      upload open in a second session (`dblink`) and checks both.
+  - **Trusted times:**
+    - The call to `sync-push` now carries the phone's clock: `"clock": {"elapsed_ms", "boot_count"}`, read as it
+      sends. `sync-push` adds the time the call arrived; `private.push_document` passes both to
+      `private.stamp_time` for each new stamp.
+    - `trust_stamps` gets `server_at`, `time_quality` (`exact`, `floor`, `invalid`, `unknown`) and `time_badge`. The
+      server writes them; a value a phone sends for them is replaced. A stamp sent again keeps its first time.
+    - Beyond the plan's cases: a boot count gone back, or an exact time more than 5 minutes before the floor the
+      phone proved, is `invalid` too; with no exact time and no floor, `unknown`.
+  - **Results:** 118 pilot checks (18 new) and, on top of the drafts, main's 129 SQL checks and 63 function tests.
+    Eight deliberate breaks were each caught: the lock removed (the phone missed a debt), the lock taken after the
+    sum (one of two payments lost), a moved sale's old client not recomputed, a deleted return still counted, the
+    member check removed, an exact time trusted before the floor, a date set by hand without its badge, stamps
+    written without the server's time. A 50-bon call still takes about 250 ms.
+
+  **What the manager sees** (the stamp at 10:00, the upload at 12:00, the floor at 09:59):
+
+  | The phone | Time | Badge |
+  |---|---|---|
+  | No reboot since the stamp | 10:00, exact | No |
+  | Rebooted since the stamp | ≈ 09:59, the earliest time it can prove | No |
+  | Its date set 3 hours ahead by hand | 10:00, exact | Yes |
+  | Its date automatic, but 3 hours off | 10:00, exact | Yes |
+  | Its date 4 minutes off | 10:00, exact | No |
+  | No boot count (some phones) | ≈ 09:59 | No |
+  | Rebooted, and its date before the floor by more than 5 minutes | ≈ 09:59 | Yes |
+  | Its counters cannot be true (uptime or boot count gone back, or a time before the floor) | ≈ 09:59 | Yes |
+  | Rebooted, and no floor (its anchor was lost) | No server time: P6 shows the phone's own, marked | Yes |
 
 ### P2.7 End to end on staging
 
@@ -620,6 +662,11 @@ server never sends a sentence.
 - **A free staging project pauses after a week without use.** P2.7 wakes it before the walk; nothing is lost.
 - **The debt formula must stay the phone's.** If the phone's `recomputeBalance` changes on main, the server's must
   change with it. The P2.6 fixtures are written so one test runs both on the same data.
+- **The pull cursor and commits out of order (P5).** `server_seq` is taken when a row is written, not when its
+  transaction commits. Two uploads of one business can commit in the other order, and a phone pulling between them
+  would skip the earlier one for good. P2.6 closes it for client debts (one business's debts written one
+  transaction at a time). P5's pull of the other tables must close it too, the same way in `private.stamp_row` or
+  otherwise, with the same two-session test.
 - **`memberships.role` is a live table** that Solo uses. The change only widens its check: nothing Solo has stored can
   fail it.
 
