@@ -56,6 +56,31 @@ Q9, the owner's own question, is open: a recommendation waits for the decision (
   - the guard refuses a worktree linked to live, and `staging.sh` refuses the live ref.
 - **You check:** I paste the list of `ok:` lines (one per rule). In the business worktree, `npx supabase db push`
   fails because no project is linked.
+- **As built (2026-12-13):**
+  - `supabase/pilot/migrations/20261213120000_pilot_base.sql`:
+    - `rep` added to `memberships.role` (`agent` kept);
+    - `private.server_seq` and `private.stamp_row()`: the server's number and time on every insert and update;
+    - `private.keep_deleted_row()`: a delete becomes `deleted_at`, except in a business's own deletion (account
+      deletion, Administration, retention), whose cascade really removes its pilot rows. Without that exception,
+      deleting an account that has pilot rows would fail: the test proves it;
+    - `private.track_table(table)`, run by each P2.2/P2.3 table's migration: it checks the five base columns and
+      the key, adds the two triggers and the pull index `(business_id, server_seq)`, turns row-level security on, and
+      revokes every privilege from `anon` and `authenticated`;
+    - **every pilot table is keyed by `(business_id, id)`**, not `id` alone: the settings row has the same uuid in
+      every business (`BUSINESS_SETTINGS_UUID`), and one business can never take a uuid another will send. §3.1's
+      idempotency holds per business;
+    - `private.member_role(business)` and `private.is_rep_of(business, rep)`, executable by `authenticated` for the
+      policies, as `private.has_role` is;
+    - the kill switch: `private.sync_control`, `private.sync_gate(business, 'push' | 'pull', build)`,
+      `private.set_sync_paused(business or null, paused, reason, direction, retry_after)`,
+      `private.set_sync_min_build(business or null, build)`. The default wait is 900 s.
+  - `supabase/tests/pilot/run.sh` also runs main's SQL tests on top of the drafts, so a draft that breaks Solo's
+    server fails. `tools_test.sh` tests the two scripts; `tools/supabase_target.sh` reads live's ref from the app's
+    sign-in address (`AuthSession.kt`), so there is no second copy to keep in step.
+  - The business worktree was unlinked by deleting the three link files of `supabase/.temp`, not with
+    `supabase unlink`, which may also forget the saved password main's worktree uses.
+  - Results: 31 pilot checks and main's 129, in 34 s. `npx supabase db push --dry-run` in the business worktree:
+    « Cannot find project ref ».
 
 ### P2.2 Catalogue, places, settings and camions, with their access rules
 

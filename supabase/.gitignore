@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Staging's project, host and database password (docs/p2_plan.md §2.1): never committed
+.staging.env

@@ -9,6 +9,8 @@
 #   tools/branch_guard.sh --after-build   also checks that the build left app/schemas as committed, which proves the
 #                                         code compiles to main's schema
 #
+# Every mode also checks that this worktree is not linked to the live Supabase project (docs/p2_plan.md §2).
+#
 # Exit 0 when every check passes, 1 when one fails; each failure says what to do.
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -110,6 +112,24 @@ if [ "$mode" != commits ]; then
             "$dirty
 move the draft to main (docs/branching.md §3.2) or put it aside: git stash push -- <files>"
     fi
+fi
+
+# 3. This worktree is not linked to the live Supabase project: its `supabase db push` or `functions deploy` would
+#    write to live (docs/p2_plan.md §2). Staging is reached through tools/staging.sh, which never links.
+#    GUARD_SUPABASE_DIR stands in for supabase/ in the guard's own test (supabase/tests/pilot/tools_test.sh).
+. tools/supabase_target.sh
+live=$(live_project_ref .)
+linked=$(linked_project_ref "${GUARD_SUPABASE_DIR:-supabase}")
+if [ -z "$live" ]; then
+    fail "cannot read the live project from AuthSession.kt" "the link check below needs it: see tools/supabase_target.sh"
+elif [ "$linked" = "$live" ]; then
+    fail "this worktree is linked to the live Supabase project ($live)" \
+        "unlink it: delete supabase/.temp/project-ref, linked-project.json and pooler-url (not \`supabase unlink\`,
+which may also forget the saved database password main's worktree uses); staging goes through tools/staging.sh"
+elif [ -n "$linked" ]; then
+    pass "not linked to the live Supabase project (linked to $linked)"
+else
+    pass "not linked to any Supabase project"
 fi
 
 echo
