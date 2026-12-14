@@ -72,3 +72,28 @@ error) and was tested end to end on the owner's phone with a real Resend e-mail.
   e-mails are turned on.
 - **No « Changer le mot de passe » in Compte** for someone signed in: only through « Mot de passe oublié ».
 - **Owner's review of the Arabic** of the reset page, its messages and the e-mail.
+
+## UI bugs seen while making the LinkedIn demo screenshots
+
+Found 2026-12-14 on the Medium_Phone emulator (Solo debug from main, snapshot « linkedin-demo »). Owner, 2026-12-14:
+noted here, not fixed now.
+
+- **In Arabic, some wilaya and commune names stay in French.** These screens print the stored name (« Souk Ahras »)
+  instead of going through `ui/common/PlaceNames.kt` (`wilayaShownName`, `communeShownName`), so an Arabic phone reads
+  Latin letters where the client and supplier pages already show « سوق أهراس » (CLAUDE.md: wilaya and commune names
+  through PlaceNames):
+  - the Ventes report's « Répartition des ventes » ring: `placeName()` in `ui/rapports/SalesPlacesSection.kt` maps only
+    the built-in levels and « sans … » slices, so the centre title, the breadcrumb and the list rows of the wilaya and
+    commune levels show the stored name;
+  - the Dashboard's tournée banner (« Tournée en cours · … », `ui/dashboard/DashboardScreen.kt:424`) and « Tournée du
+    jour » card, both from `Tournee.locationLabel()` (`data/model/Tournee.kt`), which is also the tournée detail's top
+    bar;
+  - the Tournées cards: the place line `listOfNotNull(tournee.commune_name, tournee.wilaya_name)` in
+    `ui/tournees/TourneesScreen.kt` (about line 1435). The card title is the tournée's `nom`, which the form fills with
+    the commune's French name (`TourneeFormScreen.kt`, `nom = communeName`). Owner, 2026-12-14: fill it in the app's
+    language at creation only (the commune's Arabic name on an Arabic phone); after that it is the user's label and
+    stays as stored, whatever the language.
+- **Product grid card: a long category runs into the stock.** In `ProductGridCard` (`ui/products/ProductsScreen.kt`),
+  the bottom line puts the stock and the category side by side with no gap and no room kept for the stock, so
+  « Fromages Frais & Fondus » shows as « 13 cartonsFromages Frais & » (Produits grid, French; short categories such
+  as « Laits & Boissons » look fine). Keep a gap between them and let only the category shorten with an ellipsis.
