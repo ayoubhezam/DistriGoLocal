@@ -1,6 +1,7 @@
 # P3: members, join code, roles and « Vendeurs » — plan
 
-Status: **draft 2026-12-31, waiting for the owner's review and answers to Q1–Q8 (§6).** This is P3 of `docs/sync_plan.md` §12.7,
+Status: **approved by the owner 2026-12-31, with the answers of §6.** Q1–Q7 as recommended. Q8: the second phone is not
+ready, so P3.1–P3.5 are walked on the emulator, and P3.6 waits for the phone. This is P3 of `docs/sync_plan.md` §12.7,
 on `business/s1`: S3 without supervisors or rep codes.
 
 - **What it gives:** the manager adds a vendeur on his phone and gets a code. The rep types the code on a new phone,
@@ -24,7 +25,8 @@ on `business/s1`: S3 without supervisors or rep codes.
 - **Devices:**
   - walks use debug builds pointed at **staging** (P3.1). The manager is on the Medium_Phone emulator; I ask before
     starting it.
-  - the rep is on the second phone planned in P1 (decision 5), or a second emulator if there is memory for it (Q8);
+  - the rep is on the second phone planned in P1 (decision 5). It is not ready yet (Q8): P3.1–P3.5 need only the
+    emulator, and P3.6 and P3.7 wait for the phone;
   - the M34 keeps Solo 1.0.4.
 
 ---
@@ -335,9 +337,11 @@ on `business/s1`: S3 without supervisors or rep codes.
 | Nothing touches live until the owner says so: drafts in `supabase/pilot/migrations/`, the new functions on staging only | Owner, P2 (Q2, Q8) | Every part |
 | No supervisors and no rep codes in numbers. Every client is visible to every rep (PD3). The PD4 switches stay fixed. The plan comes from a code, with no Play product | §12.3, §12.8 | P3.2–P3.4 |
 
-## 6. Questions
+## 6. Decisions (owner, 2026-12-31)
 
-| | Question | Recommendation |
+Q1–Q7: as recommended. Q8: answered below.
+
+| | Question | Answer |
 |---|---|---|
 | **Q1** | A rep's new phone (lost, broken, replaced) | **The same account:** the manager taps « Nouveau code », and the code reopens the vendeur's own account on the new phone. They keep the same camion, the same documents and the same name. Otherwise each phone is a new account and a new camion: the old camion must be unloaded, and the rep's history splits in two. |
 | **Q2** | Seats on the `business` plan | **5 phones by default** (you and 4 reps), changed per business from Studio (`subscriptions.max_devices`). **3 phone changes per 30 days per member**, not per business, so one rep's changes never use up another's. |
@@ -346,7 +350,7 @@ on `business/s1`: S3 without supervisors or rep codes.
 | **Q5** | Where « Vendeurs » is | **In Plus**, shown only to you (and a manager) on the Business plan. |
 | **Q6** | How the pilot business gets the Business plan | **One SQL line from Studio,** which I write for you then (`create_codes` or `extend_subscription` with plan `business`). Administration stays as it is: changing it is `main`'s code, on your Solo phone. |
 | **Q7** | How long an unused join code lasts | **7 days**, and « Nouveau code » makes another one at any time. |
-| **Q8** | The rep's device for the walks | **Your second phone** (P1, decision 5), with a debug build. Running two emulators and Gradle at once doesn't fit this PC's memory. If the phone isn't ready, P3.1–P3.5 need only the emulator, and P3.6 waits for it. |
+| **Q8** | The rep's device for the walks | **Your second phone** (P1, decision 5), with a debug build. Running two emulators and Gradle at once doesn't fit this PC's memory. **The phone is not ready yet:** P3.1–P3.5 are walked on the emulator alone, and P3.6 (then P3.7) waits for it. |
 
 ## 7. Risks
 
