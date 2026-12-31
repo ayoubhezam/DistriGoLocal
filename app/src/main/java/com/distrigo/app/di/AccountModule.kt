@@ -47,7 +47,7 @@ object AccountModule {
     @Provides
     @Singleton
     fun provideAuthRepository(@ApplicationContext context: Context, http: OkHttpClient): AuthRepository =
-        AuthRepository(AuthApi(http, Backend.DISTRIGO), SessionStore.forApp(context))
+        AuthRepository(AuthApi(http, Backend.APP), SessionStore.forApp(context))
 
     /**
      * Google Play Billing (docs/play_billing.md): made-up offers in BILLING_FAKE debug builds; otherwise Google Play's
@@ -81,7 +81,7 @@ object AccountModule {
     @Provides
     @Singleton
     fun provideCodesAdminClient(http: OkHttpClient, auth: AuthRepository): CodesAdminClient =
-        CodesAdminClient(http, Backend.DISTRIGO, auth)
+        CodesAdminClient(http, Backend.APP, auth)
 
     /** One device key for the license and its server calls, so both always see the same key. */
     @Provides
@@ -108,7 +108,7 @@ object AccountModule {
         auth: AuthRepository,
         keys: DeviceKeys,
         license: LicenseManager,
-    ): LicenseClient = LicenseClient(http, Backend.DISTRIGO, auth, keys, license, AndroidDeviceFacts(context))
+    ): LicenseClient = LicenseClient(http, Backend.APP, auth, keys, license, AndroidDeviceFacts(context))
 
     @Provides
     @Singleton

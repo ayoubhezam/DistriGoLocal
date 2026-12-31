@@ -62,6 +62,30 @@ on `business/s1`: S3 without supervisors or rep codes.
   - unit: a release configuration never takes the override.
 - **Check:** on the emulator, the debug build signs up on staging, enters a code made by SQL on staging, and
   activates. Staging's Studio shows the account and the phone. A read-only query on live shows nothing.
+- **Built 2026-12-31** (the walk waits for the owner's two switches and the emulator):
+  - `tools/staging.sh`:
+    - `deploy [name…]` sends only functions in its `STAGING_FUNCTIONS` list, always by name; with no name, all of them;
+    - `secrets` sets the test key `test-a`, its kid, and this PC's debug certificate digest (read from the debug
+      keystore). Checked against the hashes Supabase lists: the three values are exact;
+    - `app-config [off]` writes `PILOT_SERVER`, `PILOT_STAGING_URL` and `PILOT_STAGING_KEY`, and touches no other line
+      of `local.properties`;
+    - `check` also reads the two Auth switches from staging's public settings.
+  - **Staging now runs** `sync-push` and the seven license functions. A throwaway account got a nonce from
+    `license-nonce` (so the test key loads) and was deleted.
+  - **Gradle:** only the debug build type gets staging's values (`BuildConfig.PILOT_STAGING_URL`/`_KEY`, empty
+    elsewhere). While `PILOT_SERVER` is set, `assemble`, `bundle`, `package` and `install` of release, benchmark and
+    tracing are refused (checked: `assembleRelease`, `assembleBenchmark` and `bundleRelease` stop; debug builds and
+    tests run). The debug APK carries staging's address.
+  - **App:** `Backend.APP` (`Backend.forBuild`): staging only for a debug build given both values, never under live's
+    address. `AccountModule`'s three clients use it; `Backend.DISTRIGO` is unchanged.
+  - **« Serveur de test »** shows in the debug card (with the project's id), and also as a badge on the welcome
+    screen, so the walk sees which server it is on before making an account there. The debug card says « Serveur
+    réel, celui de Solo » otherwise. French and Arabic.
+  - A session or license from one server means nothing to the other: clear the app's data after switching
+    (`supabase/pilot/README.md`).
+  - **Tests:** `tools_test.sh` (secrets and app-config refuse live; deploy refuses a function outside the list;
+    app-config with a stand-in CLI writes its three lines once, prints no key, and `off` removes `PILOT_SERVER` only);
+    unit `TestServerTest` (5), `AuthTest` (26) and `HardcodedTextGuardTest` pass.
 
 ### P3.2 The Business plan, one phone per member, and the role in the license (SQL)
 

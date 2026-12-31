@@ -139,6 +139,36 @@ rootProject.file("pilot.properties").takeIf { it.exists() }?.let { file ->
     android.defaultConfig.versionName = "${android.defaultConfig.versionName}-b$pilotBuild"
 }
 
+// The pilot's test server (docs/p3_plan.md P3.1), on business/s1 only. PILOT_SERVER=staging in local.properties points
+// a debug build at the staging Supabase project, whose address and publishable key `tools/staging.sh app-config`
+// writes beside it (PILOT_STAGING_URL, PILOT_STAGING_KEY). Only the debug build type gets them: release, benchmark and
+// tracing builds carry empty values, so Backend.APP is live there whatever local.properties says. They are also
+// refused while it says staging, so no build meant for a phone is made thinking it talks to the test server.
+android.defaultConfig.buildConfigField("String", "PILOT_STAGING_URL", "\"\"")
+android.defaultConfig.buildConfigField("String", "PILOT_STAGING_KEY", "\"\"")
+localProperties.getProperty("PILOT_SERVER")?.trim()?.takeIf { it.isNotEmpty() }?.let { server ->
+    if (server != "staging") throw GradleException("local.properties: PILOT_SERVER can only be staging, or be left out for live")
+    val url = localProperties.getProperty("PILOT_STAGING_URL")?.trim().orEmpty()
+    val key = localProperties.getProperty("PILOT_STAGING_KEY")?.trim().orEmpty()
+    if (!Regex("https://[a-z]{20}\\.supabase\\.co").matches(url) || !Regex("[A-Za-z0-9_.-]+").matches(key)) {
+        throw GradleException("local.properties: PILOT_SERVER=staging needs PILOT_STAGING_URL and PILOT_STAGING_KEY: run tools/staging.sh app-config")
+    }
+    val live = Regex("https://[a-z]{20}\\.supabase\\.co")
+        .find(file("src/main/java/com/distrigo/app/data/auth/AuthSession.kt").readText())?.value
+    if (live == null || url == live) throw GradleException("local.properties: PILOT_STAGING_URL is the live project, or live's address is unreadable: refused")
+    android.buildTypes.getByName("debug").apply {
+        buildConfigField("String", "PILOT_STAGING_URL", "\"$url\"")
+        buildConfigField("String", "PILOT_STAGING_KEY", "\"$key\"")
+    }
+    val forPhones = Regex("(assemble|bundle|package|install)(Release|Benchmark|NonMinifiedBenchmark|Tracing)")
+    gradle.taskGraph.whenReady {
+        allTasks.firstOrNull { it.project == project && forPhones.matches(it.name) }?.let {
+            throw GradleException("PILOT_SERVER=staging is set in local.properties, so ${it.path} is refused: a release build " +
+                "always uses live. Run tools/staging.sh app-config off first.")
+        }
+    }
+}
+
 // Room schema export. Until now every version bump relied on fallbackToDestructiveMigration(),
 // so no schema was ever recorded and the on-device v32 DDL is not recoverable from this repo.
 // Exporting from 33 onward is what makes the generated CREATE TABLE available to copy verbatim

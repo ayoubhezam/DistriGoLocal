@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.ViewModel
@@ -23,11 +24,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.distrigo.app.R
+import com.distrigo.app.data.auth.Backend
 import com.distrigo.app.data.pilot.PilotDebugRole
 import com.distrigo.app.data.pilot.PilotDebugStore
 import com.distrigo.app.data.pilot.PilotIdentity
 import com.distrigo.app.data.pilot.PilotIdentitySource
 import com.distrigo.app.data.pilot.PilotRole
+import com.distrigo.app.ui.common.ltrIsolate
 import com.distrigo.app.ui.designsystem.DsColors
 import com.distrigo.app.ui.designsystem.DsShapes
 import com.distrigo.app.ui.designsystem.DsSpacing
@@ -73,6 +76,16 @@ fun PilotDebugCard(viewModel: PilotDebugViewModel = hiltViewModel()) {
     ) {
         Text(stringResource(R.string.pilot_debug_title), fontSize = DsTextSize.body, fontWeight = FontWeight.SemiBold, color = DsColors.Danger)
         Text(stringResource(R.string.pilot_debug_body), fontSize = DsTextSize.caption, color = DsColors.TextSecondary)
+        Spacer(Modifier.height(DsSpacing.xs))
+        // Which server this build talks to (docs/p3_plan.md P3.1), so no walk takes the test server for live
+        val backend = Backend.APP
+        Text(
+            if (backend.isTestServer) stringResource(R.string.pilot_debug_server_test, ltrIsolate(backend.projectRef()))
+            else stringResource(R.string.pilot_debug_server_live),
+            fontSize = DsTextSize.caption,
+            fontWeight = FontWeight.SemiBold,
+            color = if (backend.isTestServer) DsColors.Danger else DsColors.TextSecondary,
+        )
         Spacer(Modifier.height(DsSpacing.sm))
         listOf(
             null to R.string.pilot_role_none,
@@ -111,4 +124,27 @@ fun PilotDebugCard(viewModel: PilotDebugViewModel = hiltViewModel()) {
             color = DsColors.TextSecondary,
         )
     }
+}
+
+/** The project's id, as Studio names it: the first label of its address. */
+private fun Backend.projectRef(): String = url.removePrefix("https://").substringBefore('.')
+
+/**
+ * « Serveur de test » over the welcome screen of a debug build pointed at staging (docs/p3_plan.md P3.1): an account
+ * made there is staging's, and the walk sees so before making one. Nothing in any other build.
+ */
+@Composable
+fun TestServerBadge(modifier: Modifier = Modifier) {
+    if (!Backend.APP.isTestServer) return
+    Text(
+        stringResource(R.string.pilot_test_server_badge),
+        modifier = modifier
+            .clip(DsShapes.pill)
+            .background(DsColors.DangerDark)
+            .padding(horizontal = DsSpacing.sm, vertical = DsSpacing.xs),
+        fontSize = DsTextSize.caption,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.White,
+        maxLines = 1,
+    )
 }

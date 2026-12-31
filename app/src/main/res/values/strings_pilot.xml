@@ -9,6 +9,10 @@
     <string name="pilot_role_test_rep">Vendeur test</string>
     <string name="pilot_role_rep">Vendeur</string>
     <string name="pilot_debug_in_force">En vigueur : %1$s · %2$s</string>
+    <!-- Debug builds only: the server the build talks to (docs/p3_plan.md P3.1); %1$s is the project's id -->
+    <string name="pilot_debug_server_test">Serveur de test (%1$s) : rien de ce que fait ce téléphone n\'atteint le serveur réel.</string>
+    <string name="pilot_debug_server_live">Serveur réel, celui de Solo.</string>
+    <string name="pilot_test_server_badge">Serveur de test</string>
     <!-- A document this phone may not change (DocumentLock, P1.6): said where « Modifier » and « Supprimer » would be -->
     <string name="pilot_locked_other_author">Enregistré par un autre compte : seul son auteur peut le modifier ou le supprimer.</string>
     <string name="pilot_locked_tournee_other_author">Tournée d\'un autre compte : seul son auteur peut y vendre, la modifier ou la clôturer.</string>

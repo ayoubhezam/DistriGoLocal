@@ -24,11 +24,12 @@ env_file "STAGING_PROJECT_REF=$live" "STAGING_DB_HOST=aws-0-eu-west-1.pooler.sup
 out="$(staging)" && failed "staging.sh ran against the live project" "$out"
 [[ "$out" == *"is the LIVE project"* ]] || failed "staging.sh refused the live project without saying why" "$out"
 # The commands that write to a project, deploy to it or use its keys stop at the same check, before anything runs
-for command in push deploy smoke; do
-    out="$(STAGING_ENV="$work/env" "$root/tools/staging.sh" "$command" 2>&1)" && failed "staging.sh $command ran against the live project" "$out"
+for command in push deploy secrets app-config smoke; do
+    out="$(STAGING_ENV="$work/env" LOCAL_PROPERTIES="$work/local.properties" "$root/tools/staging.sh" "$command" 2>&1)" \
+        && failed "staging.sh $command ran against the live project" "$out"
     [[ "$out" == *"is the LIVE project"* ]] || failed "staging.sh $command did not refuse the live project first" "$out"
 done
-echo "ok: staging.sh refuses the live project's ref, for push, deploy and smoke too"
+echo "ok: staging.sh refuses the live project's ref, for push, deploy, secrets, app-config and smoke too"
 
 env_file "STAGING_PROJECT_REF=abcdefghijklmnopqrst" "STAGING_DB_HOST=db.$live.supabase.co" "STAGING_DB_PASSWORD=$secret"
 out="$(staging)" && failed "staging.sh ran against the live project's database host" "$out"
@@ -52,6 +53,38 @@ out="$(staging)" || failed "staging.sh refused a good env file saved by Notepad"
     || failed "staging.sh named the wrong target" "$out"
 [[ "$out" != *"$secret"* ]] || failed "staging.sh printed the password"
 echo "ok: staging.sh reads an env file saved by Notepad (BOM, CRLF), names its target, and never prints the password"
+
+# deploy sends only functions staging runs, by name (P3.1): a name outside its list stops before the CLI starts
+env_file "STAGING_PROJECT_REF=abcdefghijklmnopqrst" "STAGING_DB_HOST=aws-0-eu-west-1.pooler.supabase.com" "STAGING_DB_PASSWORD=$secret"
+out="$(STAGING_ENV="$work/env" "$root/tools/staging.sh" deploy license-activate codes-admin 2>&1)" \
+    && failed "staging.sh deployed a function staging does not run" "$out"
+[[ "$out" == *"codes-admin is not one of staging's functions"* ]] || failed "staging.sh did not name the refused function" "$out"
+echo "ok: staging.sh deploy refuses a function that is not in staging's list"
+
+# app-config (P3.1): with a stand-in for the Supabase CLI, it writes its three lines into local.properties, keeps the
+# rest as it was, and prints neither the key nor the rest; `off` takes PILOT_SERVER out and nothing else.
+mkdir -p "$work/bin"
+cat > "$work/bin/npx" <<'FAKE'
+#!/usr/bin/env bash
+echo '[{"name":"anon","type":"legacy","api_key":"eyJ-legacy"},{"name":"default","type":"publishable","api_key":"sb_publishable_FAKE123"},{"name":"default","type":"secret","api_key":"sb_secret_NEVER"}]'
+FAKE
+chmod +x "$work/bin/npx"
+printf 'sdk.dir=C\\:\\Android\nRELEASE_STORE_PASSWORD=%s\nPILOT_STAGING_KEY=old\n' "$secret" > "$work/local.properties"
+app_config() { PATH="$work/bin:$PATH" STAGING_ENV="$work/env" LOCAL_PROPERTIES="$work/local.properties" "$root/tools/staging.sh" app-config "$@" 2>&1; }
+out="$(app_config)" || failed "app-config failed" "$out"
+[[ "$out" != *"FAKE123"* && "$out" != *"$secret"* ]] || failed "app-config printed the key or local.properties" "$out"
+want="sdk.dir=C\\:\\Android
+RELEASE_STORE_PASSWORD=$secret
+PILOT_SERVER=staging
+PILOT_STAGING_URL=https://abcdefghijklmnopqrst.supabase.co
+PILOT_STAGING_KEY=sb_publishable_FAKE123"
+[[ "$(cat "$work/local.properties")" == "$want" ]] || failed "app-config wrote the wrong local.properties" "$(cat "$work/local.properties")"
+out="$(app_config)" || failed "app-config failed the second time" "$out"
+[[ "$(cat "$work/local.properties")" == "$want" ]] || failed "app-config run twice wrote its lines twice" "$(cat "$work/local.properties")"
+out="$(app_config off)" || failed "app-config off failed" "$out"
+[[ "$(cat "$work/local.properties")" == "${want/PILOT_SERVER=staging
+/}" ]] || failed "app-config off changed more than PILOT_SERVER" "$(cat "$work/local.properties")"
+echo "ok: staging.sh app-config writes staging's address and publishable key (never printed), once; off undoes PILOT_SERVER only"
 
 # ── branch_guard.sh ──
 guard() { (cd "$root" && GUARD_SUPABASE_DIR="$work/supabase" tools/branch_guard.sh --commits 2>&1); }

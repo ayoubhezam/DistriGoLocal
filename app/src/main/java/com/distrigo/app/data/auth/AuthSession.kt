@@ -1,12 +1,18 @@
 package com.distrigo.app.data.auth
 
+import com.distrigo.app.BuildConfig
 import com.google.gson.JsonObject
 
 /**
  * The Supabase project behind accounts and licenses (docs/license_architecture.md §6). Both values are public:
  * every client of the project carries them; what protects the data is row-level security.
  */
-data class Backend(val url: String, val publishableKey: String) {
+data class Backend(
+    val url: String,
+    val publishableKey: String,
+    /** The Business pilot's staging project (docs/p3_plan.md P3.1), never the one Solo's users are on. */
+    val isTestServer: Boolean = false,
+) {
     fun auth(path: String) = "$url/auth/v1/$path"
     fun function(name: String) = "$url/functions/v1/$name"
 
@@ -15,6 +21,21 @@ data class Backend(val url: String, val publishableKey: String) {
             url = "https://nwzriieoptyrdttyxdlx.supabase.co",
             publishableKey = "sb_publishable_ti9e2a41y-D7Y3ZwnLwtTg_vv54TwKN",
         )
+
+        /**
+         * The project this build talks to: [DISTRIGO], unless a debug build was pointed at staging with
+         * PILOT_SERVER=staging in local.properties (app/build.gradle.kts). Only the debug build type is given
+         * staging's address, so a release or benchmark build is always on [DISTRIGO].
+         */
+        val APP: Backend = forBuild(BuildConfig.DEBUG, BuildConfig.PILOT_STAGING_URL, BuildConfig.PILOT_STAGING_KEY)
+
+        /** Staging only for a debug build given both of its values, and never under live's address. */
+        internal fun forBuild(debug: Boolean, stagingUrl: String, stagingKey: String): Backend =
+            if (debug && stagingUrl.isNotBlank() && stagingKey.isNotBlank() && stagingUrl != DISTRIGO.url) {
+                Backend(stagingUrl, stagingKey, isTestServer = true)
+            } else {
+                DISTRIGO
+            }
     }
 }
 

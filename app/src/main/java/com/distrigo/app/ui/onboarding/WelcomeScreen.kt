@@ -58,6 +58,7 @@ import com.distrigo.app.R
 import com.distrigo.app.ui.designsystem.DsBrand
 import com.distrigo.app.ui.designsystem.DsShapes
 import com.distrigo.app.ui.designsystem.DsSpacing
+import com.distrigo.app.ui.settings.TestServerBadge
 
 /** The logo's tagline, set as text under it (the logo files don't carry it). */
 internal val BRAND_TAGLINE: String get() = licText(R.string.onb_tagline)
@@ -136,6 +137,8 @@ private fun HeroPhoto(modifier: Modifier) {
                 .background(Brush.verticalGradient(listOf(Color.Transparent, DsBrand.Navy)))
         )
         LanguageChip(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = DsSpacing.sm, end = DsSpacing.md))
+        // Debug builds pointed at the pilot's staging project only (docs/p3_plan.md P3.1); nothing otherwise
+        TestServerBadge(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = DsSpacing.sm, start = DsSpacing.md))
         Column(
             modifier            = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = LogoTopPadding),
             horizontalAlignment = Alignment.CenterHorizontally
