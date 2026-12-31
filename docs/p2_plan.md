@@ -1,6 +1,6 @@
 # P2: the server for the Business pilot — plan
 
-Status: **built and tested 2026-12-13** (P2.1–P2.7); closes with the owner's Studio check of P2.7. Approved by the owner
+Status: **closed 2026-12-31** (P2.7, with the owner's Studio check). Built and tested 2026-12-13. Approved by the owner
 2026-12-13, with the answers of §5, Q9 included. P2 of `docs/sync_plan.md` §12.7, on `business/s1`.
 
 - P2 is server only: tables, access rules, upload functions, the client-debt function and the time check. **No app
@@ -562,6 +562,16 @@ A `conflict` or `refused` document stays on the phone and is shown, never droppe
     - `ventes`: only V-SMOKE-0002 (600), not the manager's V-SMOKE-0001 or rep B's V-SMOKE-0003;
     - `vente_items`: its two lines;
     - `products`: two, with no purchase price or supplier column.
+  - **Your check (2026-12-31):**
+    - **As rep A in Studio:** the tables matched. `ventes` held only V-SMOKE-0002 (600), `vente_items` its two
+      lines, `products` two, with no purchase price or supplier column. As rep A, `private.set_sync_paused` was refused
+      (« permission denied »).
+    - **The switch:** paused for « Pilote Smoke » from the SQL Editor. Rep A's next upload (`smoke --once`) got
+      `503`, `Retry-After: 60` and `{"scope":"business","reason":"maintenance","status":"paused"}`, and wrote nothing.
+      Then resumed: push and pull on, no reason left.
+
+**P2 is closed (2026-12-31).** Nothing of it is on live: going live waits for your word (`supabase/pilot/README.md`).
+Next in `docs/sync_plan.md` §12.7: P3.
 
 ---
 
